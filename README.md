@@ -88,5 +88,5 @@ For the full cluster, rules and table layouts, see the [technical guide](docs/GU
 
 | | |
 |---|---|
-| [**Sumukh Shandilya**](https://github.com/Sumukh-2006) | HDFS and Iceberg storage, Spark workers, verifier, Spark SQL endpoint, dashboard |
+| [**Sumukh Shandilya**](https://github.com/Sumukh-2006) | Storage and compute backend (HDFS, Iceberg and the Spark executors), verifier, Spark SQL endpoint, dashboard |
 | [**Shashank Keshava Murthy**](https://github.com/youngcaptainkeos) and [**V Saatwik**](https://github.com/Saatwik-V) | Streaming engine, Kafka ingestion and experiments |
