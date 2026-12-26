@@ -1,7 +1,7 @@
 # Shashank demo sheet
 
-Your machine is `172.23.124.232`. You run the Spark master and streaming driver.
-Sumukh supplies both workers on `172.23.138.248`. The next baseline is `run6`.
+Your machine is `<vm2-ip>`. You run the Spark master and streaming driver.
+Sumukh supplies both workers on `<vm3-ip>`. The next baseline is `run6`.
 
 ## Start the application
 
@@ -9,7 +9,7 @@ The master is already running at the handoff. Start it only if it has stopped:
 
 ```bash
 cd '/media/shashank/Data1/PDocuments/Link to sem 5/BD/Project fraund detection/repo_clone/vm2'
-./scripts/start_master.sh 172.23.124.232
+./scripts/start_master.sh <vm2-ip>
 ```
 
 Use the same directory for submission. Wait until Saatwik has created the topic:
@@ -38,7 +38,7 @@ the end of the demo.
 
 ## Say and show
 
-Open `http://172.23.124.232:8080` to show the master and two worker processes.
+Open `http://<vm2-ip>:8080` to show the master and two worker processes.
 Show the streaming application and the successful batch log.
 
 “R1 checks individual high-value payments. R2 to R4 detect patterns in two-minute

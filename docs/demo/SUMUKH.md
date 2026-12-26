@@ -1,6 +1,6 @@
 # Sumukh demo sheet
 
-Your VM is `172.23.138.248`. You handle both former VM3 and VM4 roles:
+Your VM is `<vm3-ip>`. You handle both former VM3 and VM4 roles:
 HDFS, Iceberg, independent verification, two Spark workers, Thrift and Streamlit.
 Use your existing repository checkout and Python environment.
 
@@ -13,12 +13,12 @@ running after the network switch. If HDFS has stopped, start it once:
 "$HADOOP_HOME/sbin/start-dfs.sh"
 ```
 
-The master is `spark://172.23.124.232:7077`. If both workers are stopped, this
+The master is `spark://<vm2-ip>:7077`. If both workers are stopped, this
 starts two worker instances, each with two cores and 2 GB for executors:
 
 ```bash
 SPARK_WORKER_INSTANCES=2 SPARK_WORKER_CORES=2 SPARK_WORKER_MEMORY=2g \
-  "$SPARK_HOME/sbin/start-worker.sh" spark://172.23.124.232:7077
+  "$SPARK_HOME/sbin/start-worker.sh" spark://<vm2-ip>:7077
 ```
 
 Use the existing worker configuration if your established startup differs.
@@ -30,7 +30,7 @@ have memory for HDFS, Thrift, the OS and the dashboard.
 If Thrift is stopped, from your repository root:
 
 ```bash
-HDFS_DEFAULT_FS=hdfs://172.23.138.248:9000 \
+HDFS_DEFAULT_FS=hdfs://<vm3-ip>:9000 \
   bash vm4/dashboard/start_sql_server.sh
 ```
 

@@ -15,7 +15,7 @@ fi
 
 SPARK_HOME=${SPARK_HOME:-/home/shashank/opt/spark}
 ZT_IP=$(ip -4 addr show ztr2qxeeov 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' || true)
-DRIVER_HOST=${SPARK_DRIVER_HOST:-${ZT_IP:-172.23.124.232}}
+DRIVER_HOST=${SPARK_DRIVER_HOST:-${ZT_IP:-$(hostname -I | awk '{print $1}')}}
 SPARK_MASTER=${SPARK_MASTER_URL:-spark://${DRIVER_HOST}:7077}
 RUN_ID=${RUN_ID:-run1}
 # Optional run argument overrides the loaded .env and selects isolated outputs.
@@ -31,7 +31,7 @@ if [ "$#" -eq 1 ]; then
     fi
     export RUN_ID="$1"
     export KAFKA_TOPIC="transactions-${RUN_ID}"
-    export CHECKPOINT_LOCATION="${HDFS_NAMENODE:-hdfs://172.23.138.248:9000}/checkpoints/${RUN_ID}"
+    export CHECKPOINT_LOCATION="${HDFS_NAMENODE:?set HDFS_NAMENODE, for example hdfs://namenode:9000}/checkpoints/${RUN_ID}"
     export DECISIONS_TABLE="${ICEBERG_CATALOG_NAME:-iceberg}.default.transaction_decisions_${RUN_ID}"
     export ALERTS_TABLE="${ICEBERG_CATALOG_NAME:-iceberg}.default.account_risk_alerts_${RUN_ID}"
 fi
@@ -77,7 +77,7 @@ zip -q -r /tmp/fraud_engine_modules.zip app config
     --conf "spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions" \
     --conf "spark.sql.catalog.iceberg=org.apache.iceberg.spark.SparkCatalog" \
     --conf "spark.sql.catalog.iceberg.type=hadoop" \
-    --conf "spark.sql.catalog.iceberg.warehouse=${ICEBERG_WAREHOUSE:-hdfs://172.23.138.248:9000/warehouse}" \
+    --conf "spark.sql.catalog.iceberg.warehouse=${ICEBERG_WAREHOUSE:-${HDFS_NAMENODE}/warehouse}" \
     --conf "spark.sql.session.timeZone=UTC" \
     app/stream_job.py
 
