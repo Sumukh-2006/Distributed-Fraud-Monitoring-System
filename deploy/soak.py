@@ -4,10 +4,12 @@
 On the server:  python3 deploy/soak.py log /var/tmp/soak.jsonl      Anywhere:  python3 deploy/soak.py report soak.jsonl
 """
 import json
+import shutil
 import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 STATUS = "import json;s=json.load(open('/snapshot/current/status.json'));print(json.dumps(s))"
 KEEP = ("updated_at", "latency_p50", "latency_p95", "batch_p50", "batch_p95", "executors", "rejected", "late_dropped", "last_payment")
@@ -26,7 +28,7 @@ def sample():
         row["restarts"] = {n: int(c) for n, c in (line.split() for line in sh(
             "docker", "inspect", "-f", "{{.Name}} {{.RestartCount}}", *sh("docker", "ps", "-aq", "--filter", "name=fraud-").split()
         ).splitlines())}
-        row["disk_used_mb"] = int(sh("df", "-m", "--output=used", "/").split()[-1])
+        row["disk_used_mb"] = shutil.disk_usage(Path.home()).used // 2**20
         row["memory_mb"] = {n: m.split("/")[0].strip() for n, m in (
             line.split(" ", 1) for line in sh("docker", "stats", "--no-stream", "--format", "{{.Name}} {{.MemUsage}}").splitlines())}
     except Exception as error:  # a failed sample is a finding, not a reason to stop
