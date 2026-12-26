@@ -1,0 +1,23 @@
+{
+	# Only port 443 is open, so certificates are requested over TLS itself.
+	auto_https disable_redirects
+}
+
+{$SITE} {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy web:8501
+}

@@ -6,6 +6,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.spark
+      target: base
     volumes:
       - ..:/work
     environment:

@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
+from app.history import sql_ts
 from app.profiles import LOOKBACK_DAYS
 from app.tables import EVENT_COLUMNS, create_tables
 
@@ -63,9 +64,14 @@ def main():
     spark = build_spark_session()
     spark.sparkContext.setLogLevel("ERROR")
     create_tables(spark, config.v2_tables)
+    events = config.v2_tables["events"]
+    if not o.until and spark.table(events).where(f"event_timestamp > {sql_ts(utcnow() - timedelta(minutes=10))}") \
+            .limit(1).count():
+        print("bootstrap: history is current, nothing to add", flush=True)
+        return
     rows = spark.read.parquet(o.input)
     rows = rows.where(F.col("event_timestamp") < F.lit(o.until)) if o.until else shifted(rows, utcnow())
-    print(f"bootstrap: added {fill(spark, rows, config.v2_tables['events'])} earlier payments", flush=True)
+    print(f"bootstrap: added {fill(spark, rows, events)} earlier payments", flush=True)
     spark.stop()
 
 

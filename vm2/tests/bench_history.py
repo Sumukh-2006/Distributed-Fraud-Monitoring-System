@@ -62,7 +62,7 @@ def main(which, sizes):
             batch.count()
             began = time.time()
             if which == "new":
-                apply_rules_batch(spark, batch, n, table, table + "_a")
+                apply_rules_batch(batch, n, table, table + "_a")
             else:
                 old_way(spark, batch, table)
             times.append(time.time() - began)

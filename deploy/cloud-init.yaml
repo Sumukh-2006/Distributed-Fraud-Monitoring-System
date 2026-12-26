@@ -1,0 +1,31 @@
+#cloud-config
+package_update: true
+packages: [docker.io, docker-compose-v2, docker-buildx, git]
+write_files:
+  - path: /etc/docker/daemon.json
+    content: '{"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}'
+  - path: /etc/fraud.env
+    content: |
+      SITE=__SITE__
+      VERSION=__VERSION__
+  - path: /etc/systemd/system/fraud.service
+    content: |
+      [Unit]
+      Description=Fraud monitoring stack
+      After=docker.service network-online.target
+      Wants=network-online.target
+      Requires=docker.service
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/opt/fraud/deploy/server.sh
+      Restart=on-failure
+      RestartSec=30
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - systemctl restart docker
+  - git clone -q __REPO__ /opt/fraud
+  - cd /opt/fraud && (git checkout -q --detach origin/__VERSION__ || git checkout -q --detach __VERSION__)
+  - systemctl daemon-reload
+  - systemctl enable --now --no-block fraud.service

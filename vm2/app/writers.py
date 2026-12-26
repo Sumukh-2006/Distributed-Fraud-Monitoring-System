@@ -89,7 +89,7 @@ def initialize_rejects_table(spark: SparkSession, table: str):
 
 def write_rejects(spark: SparkSession, rejected: DataFrame, table: str):
     """Insert-only by Kafka position, so a retried batch records each broken message once."""
-    if rejected.rdd.isEmpty():
+    if not rejected.limit(1).count():
         return
     rejected.createOrReplaceTempView("batch_rejects")
     spark.sql(f"""
@@ -128,7 +128,7 @@ def write_micro_batch_to_iceberg(
         WHEN NOT MATCHED THEN INSERT *
     """)
 
-    if alerts_df.rdd.isEmpty():
+    if not alerts_df.limit(1).count():
         return
     alerts_df.createOrReplaceTempView("batch_alerts")
     spark.sql(f"""

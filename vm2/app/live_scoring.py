@@ -40,8 +40,13 @@ def ensure_snapshots(spark, events_table: str, graph_table: str, snapshots: list
         rows.unpersist()
 
 
-def score_batch(spark, batch: DataFrame, names: dict, models: Models, mode: str) -> DataFrame:
-    """Returns the stored scores of this batch, cached. The caller unpersists."""
+def score_batch(batch: DataFrame, names: dict, models: Models, mode: str) -> DataFrame:
+    """Returns the stored scores of this batch, cached. The caller unpersists.
+
+    Everything uses the batch's own session. Spark clones the job's session for a stream, and
+    a table read through one session can miss what another has just written.
+    """
+    spark = batch.sparkSession
     batch = batch.dropDuplicates(["transaction_id"]).persist()
     lo, hi = batch.agg(F.min("event_timestamp"), F.max("event_timestamp")).first()
     insert_new(batch.select(*EVENT_COLUMNS), names["events"], lo, hi)
