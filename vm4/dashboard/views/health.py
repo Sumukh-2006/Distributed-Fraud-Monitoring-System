@@ -22,7 +22,7 @@ def page():
     cols[3].metric("Spark executors", s.get("executors", "–"), help="Processes scoring payments, one per worker.")
     if s.get("batches"):
         show(batch_chart(s["batches"]), "batches")
-    st.table({"Check": ["Broken messages set aside", "Payments that arrived too late to score", "Scoring mode", "Model"],
+    st.table({"Check": ["Broken messages set aside", "Payments too late to score, since the last restart", "Scoring mode", "Model"],
               "Value": [str(s.get("rejected", 0)), str(s.get("late_dropped", 0)), str(s.get("mode", "–")),
                         str(s.get("model_version", "–"))]}, border="horizontal", hide_index=True)
 

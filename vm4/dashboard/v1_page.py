@@ -185,7 +185,8 @@ selected_rule = st.sidebar.selectbox("Fraud rule", rule_options)
 
 account_query = st.sidebar.text_input(
     "Account (source or destination)",
-    help="Digits of an account number; matches source or destination."
+    help="Digits of an account number; matches source or destination.",
+    max_chars=40,
 ).strip()
 
 _ts_valid = df["event_timestamp"].dropna()
@@ -258,14 +259,14 @@ if selected_rule != "ALL":
 
 if account_query:
     acct_mask = (
-        filtered["source_account"].astype(str).str.contains(account_query, na=False)
-        | filtered["destination_account"].astype(str).str.contains(account_query, na=False)
+        filtered["source_account"].astype(str).str.contains(account_query, na=False, regex=False)
+        | filtered["destination_account"].astype(str).str.contains(account_query, na=False, regex=False)
     )
     filtered = filtered[acct_mask]
     if not alerts_f.empty:
         alerts_f = alerts_f[
-            alerts_f["source_account"].astype(str).str.contains(account_query, na=False)
-            | alerts_f["destination_account"].astype(str).str.contains(account_query, na=False)
+            alerts_f["source_account"].astype(str).str.contains(account_query, na=False, regex=False)
+            | alerts_f["destination_account"].astype(str).str.contains(account_query, na=False, regex=False)
         ]
 
 if time_range is not None:
@@ -406,19 +407,19 @@ st.divider()
 st.markdown("### Transaction Monitoring")
 
 search = st.text_input(
-    "🔍 Search transaction ID, source account or destination account"
+    "🔍 Search transaction ID, source account or destination account", max_chars=40
 )
 
 if search:
     mask = (
         filtered["transaction_id"].astype(str).str.contains(
-            search, case=False, na=False
+            search, case=False, na=False, regex=False
         )
         | filtered["source_account"].astype(str).str.contains(
-            search, na=False
+            search, na=False, regex=False
         )
         | filtered["destination_account"].astype(str).str.contains(
-            search, na=False
+            search, na=False, regex=False
         )
     )
     filtered = filtered[mask]
@@ -481,16 +482,16 @@ if not alerts_f.empty:
 
     st.markdown("#### Alert Details")
 
-    alert_search = st.text_input("Search alert ID or source account")
+    alert_search = st.text_input("Search alert ID or source account", max_chars=40)
 
     shown_alerts = alerts_f.copy()
     if alert_search:
         mask = (
             shown_alerts["alert_id"].astype(str).str.contains(
-                alert_search, case=False, na=False
+                alert_search, case=False, na=False, regex=False
             )
             | shown_alerts["source_account"].astype(str).str.contains(
-                alert_search, na=False
+                alert_search, na=False, regex=False
             )
         )
         shown_alerts = shown_alerts[mask]
@@ -567,7 +568,7 @@ if inv_mode == "Alert":
         st.markdown(f"#### Last 20 transactions for account {acct}")
         st.dataframe(account_history(acct), width="stretch", hide_index=True)
 else:
-    txn_id = st.text_input("Transaction ID (for example TXN0001596)").strip()
+    txn_id = st.text_input("Transaction ID (for example TXN0001596)", max_chars=40).strip()
     if txn_id:
         match = df[df["transaction_id"].astype(str) == txn_id]
         if match.empty:

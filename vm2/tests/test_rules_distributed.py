@@ -85,3 +85,13 @@ def test_results_stay_fixed_while_the_table_they_came_from_changes(spark, tx):  
     frame(spark, second).writeTo("iceberg.default.rules_source").append()
     assert result.decisions.count() == 50
     result.cached.unpersist()
+
+
+def test_old_table_versions_do_not_pile_up(spark, tx):  # noqa: F811
+    """Each commit writes a file listing every version. Kept forever, they fill the disk within days."""
+    d, a = "iceberg.default.dec_versions", "iceberg.default.al_versions"
+    initialize_iceberg_tables(spark, d, a)
+    for table in (d, a):
+        properties = {r["key"]: r["value"] for r in spark.sql(f"SHOW TBLPROPERTIES {table}").collect()}
+        assert properties["write.metadata.delete-after-commit.enabled"] == "true"
+        assert int(properties["write.metadata.previous-versions-max"]) <= 20

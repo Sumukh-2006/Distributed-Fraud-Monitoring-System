@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from app.history import sql_ts
 
 logger = logging.getLogger("FraudMaintenance")
-KEEP_VERSIONS = timedelta(hours=24)
+KEEP_VERSIONS = timedelta(hours=2)
 RETENTION = {  # key -> (time column, days kept). Events must outlive the 14-day profile window.
     "events": ("event_timestamp", 16), "transaction_scores": ("event_timestamp", 30),
     "graph_features": ("snapshot_ts", 2), "account_profiles": ("profile_day", 3),
