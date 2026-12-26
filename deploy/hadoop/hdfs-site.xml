@@ -1,0 +1,11 @@
+<configuration>
+  <property><name>dfs.namenode.name.dir</name><value>/data/name</value></property>
+  <property><name>dfs.datanode.data.dir</name><value>/data/data</value></property>
+  <property><name>dfs.namenode.rpc-bind-host</name><value>0.0.0.0</value></property>
+  <!-- The network is private to the containers, and every service runs as one user. -->
+  <property><name>dfs.permissions.enabled</name><value>false</value></property>
+  <property><name>dfs.namenode.datanode.registration.ip-hostname-check</name><value>false</value></property>
+  <!-- Notice a lost data node in about a minute, not ten. -->
+  <property><name>dfs.namenode.heartbeat.recheck-interval</name><value>15000</value></property>
+  <property><name>dfs.namenode.avoid.read.stale.datanode</name><value>true</value></property>
+</configuration>

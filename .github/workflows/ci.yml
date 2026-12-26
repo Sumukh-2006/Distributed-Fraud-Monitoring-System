@@ -22,6 +22,7 @@ jobs:
         with:
           context: .
           file: deploy/Dockerfile.spark
+          target: base
           tags: fraud-spark:dev
           load: true
           cache-from: type=gha

@@ -1,6 +1,6 @@
 # One image for tests, the failure lab and the live site.
 # There is no official Docker image for Spark 3.3.4, so it is built from the PyPI release.
-FROM python:3.10-slim-bookworm
+FROM python:3.10-slim-bookworm AS base
 
 RUN apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends openjdk-17-jre-headless procps curl tini \
@@ -26,3 +26,9 @@ RUN set -eux; cd "$SPARK_HOME/jars"; M=https://repo1.maven.org/maven2; \
 # The GraphFrames Python package ships inside its jar.
 ENV PYTHONPATH=/work/vm2:/work/vm1:$SPARK_HOME/jars/graphframes-0.8.2-spark3.2-s_2.12.jar
 WORKDIR /work
+
+# The deployable image: the same base plus the code and the trained model.
+FROM base AS app
+COPY vm1 /work/vm1
+COPY vm2 /work/vm2
+COPY deploy/run_stream.sh deploy/healthcheck.py /work/deploy/

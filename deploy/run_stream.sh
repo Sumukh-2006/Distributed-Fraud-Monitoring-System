@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Prepares storage, fills in missing history, then runs the scoring job. Docker restarts it if it exits.
+set -euo pipefail
+cd /work/vm2
+
+export MODEL_VERSION="$(cat models/CURRENT)"
+export MODEL_PATH="$HDFS_NAMENODE/models/$MODEL_VERSION"
+export SPARK_MASTER_URL="spark://spark-master:7077"
+export PYSPARK_PYTHON=python3
+
+if [ ! -f /data/live.parquet ]; then
+  python3 /work/vm1/generate_v2.py --out /data/live.tmp.parquet --seed 4242
+  mv /data/live.tmp.parquet /data/live.parquet
+fi
+
+SUBMIT=(spark-submit --master "$SPARK_MASTER_URL"
+  --driver-memory "${DRIVER_MEMORY:-1300m}" --executor-memory 1g
+  --conf spark.driver.host=stream --conf spark.driver.bindAddress=0.0.0.0
+  --conf spark.sql.shuffle.partitions=4 --conf spark.default.parallelism=4
+  --conf "spark.hadoop.dfs.replication=${HDFS_REPLICATION:-1}"
+  --conf spark.hadoop.dfs.client.block.write.replace-datanode-on-failure.policy=NEVER
+  --conf spark.executorEnv.PYTHONPATH="$PYTHONPATH"
+  --conf spark.ui.showConsoleProgress=false)
+
+python3 -m app.prepare /data/live.parquet "models/$MODEL_VERSION"
+
+case "${BOOTSTRAP:-live}" in
+  live)  "${SUBMIT[@]}" app/bootstrap_live.py --input "$HDFS_NAMENODE/data/live.parquet" ;;
+  as-is) "${SUBMIT[@]}" app/bootstrap_live.py --input "$HDFS_NAMENODE/data/live.parquet" --until "$BOOTSTRAP_UNTIL" ;;
+esac
+
+exec "${SUBMIT[@]}" app/stream_job.py
