@@ -57,11 +57,11 @@ The same 5,000 payments were scored with and without each failure, and every sto
 | Stopped the HDFS NameNode for 30 s | 97 s | 0 of 5,000 |
 | Sent every payment twice | 12 s | 0 of 5,000 |
 
-That was on one computer ([report](evidence/v2_failures/README.md)). @@CLUSTER_README@@
+That was on one computer ([report](evidence/v2_failures/README.md)). On three separate Azure machines we also switched one off without a shutdown, which took away a Kafka broker, a data node and half of the Spark workers at once. After a pause of 163 s the results were again identical ([report](evidence/v2_cluster/README.md)).
 
 ## How fast is it?
 
-@@SPEED_README@@
+On one 4-core machine it keeps up with **500 payments a second**. Half are decided within 12.5 s and 95% within 19 s, including the wait for the next 10-second batch. The first measurement could not keep up with 200, and finding out why made the slowest decisions about 15 times faster. Method, causes and limits: [speed test](evidence/v2_speed/README.md).
 
 ## How it works
 
