@@ -1,0 +1,121 @@
+{
+  "model_version": "20261226-60ec1d6",
+  "test_payments": 86532,
+  "test_frauds": 793,
+  "frauds_by_pattern": {
+    "mule_ring": 278,
+    "velocity_burst": 183,
+    "account_takeover": 144,
+    "round_trip": 102,
+    "large_amount": 86
+  },
+  "overall": [
+    {
+      "setup": "Rules only",
+      "pr_auc": 0.164,
+      "pr_auc_95": [
+        0.111,
+        0.23
+      ],
+      "recall_at_90_precision": 0.0,
+      "block_precision": 0.898,
+      "caught": 0.26,
+      "alerts_per_1000": 9.7,
+      "false_alerts_per_1000": 7.3
+    },
+    {
+      "setup": "Behaviour model only",
+      "pr_auc": 0.749,
+      "pr_auc_95": [
+        0.699,
+        0.796
+      ],
+      "recall_at_90_precision": 0.507,
+      "block_precision": 0.914,
+      "caught": 0.799,
+      "alerts_per_1000": 14.1,
+      "false_alerts_per_1000": 6.8
+    },
+    {
+      "setup": "Graph only",
+      "pr_auc": 0.288,
+      "pr_auc_95": [
+        0.202,
+        0.372
+      ],
+      "recall_at_90_precision": 0.136,
+      "block_precision": 0.986,
+      "caught": 0.43,
+      "alerts_per_1000": 11.8,
+      "false_alerts_per_1000": 7.9
+    },
+    {
+      "setup": "Rules + model",
+      "pr_auc": 0.747,
+      "pr_auc_95": [
+        0.698,
+        0.796
+      ],
+      "recall_at_90_precision": 0.504,
+      "block_precision": 0.91,
+      "caught": 0.803,
+      "alerts_per_1000": 14.3,
+      "false_alerts_per_1000": 6.9
+    },
+    {
+      "setup": "Ensemble (all three)",
+      "pr_auc": 0.815,
+      "pr_auc_95": [
+        0.774,
+        0.853
+      ],
+      "recall_at_90_precision": 0.628,
+      "block_precision": 0.94,
+      "caught": 0.858,
+      "alerts_per_1000": 14.1,
+      "false_alerts_per_1000": 6.3
+    }
+  ],
+  "caught_by_pattern": [
+    {
+      "setup": "Rules only",
+      "account_takeover": 0.0,
+      "large_amount": 1.0,
+      "mule_ring": 0.0,
+      "round_trip": 0.0,
+      "velocity_burst": 0.656
+    },
+    {
+      "setup": "Behaviour model only",
+      "account_takeover": 0.979,
+      "large_amount": 1.0,
+      "mule_ring": 0.676,
+      "round_trip": 0.647,
+      "velocity_burst": 0.836
+    },
+    {
+      "setup": "Graph only",
+      "account_takeover": 0.097,
+      "large_amount": 1.0,
+      "mule_ring": 0.727,
+      "round_trip": 0.059,
+      "velocity_burst": 0.18
+    },
+    {
+      "setup": "Rules + model",
+      "account_takeover": 0.979,
+      "large_amount": 1.0,
+      "mule_ring": 0.683,
+      "round_trip": 0.657,
+      "velocity_burst": 0.836
+    },
+    {
+      "setup": "Ensemble (all three)",
+      "account_takeover": 0.979,
+      "large_amount": 1.0,
+      "mule_ring": 0.896,
+      "round_trip": 0.5,
+      "velocity_burst": 0.836
+    }
+  ]
+}

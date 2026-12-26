@@ -1,0 +1,6 @@
+setup,pr_auc,pr_auc_95,recall_at_90_precision,block_precision,caught,alerts_per_1000,false_alerts_per_1000
+Rules only,0.164,"[0.111, 0.23]",0.0,0.898,0.26,9.7,7.3
+Behaviour model only,0.749,"[0.699, 0.796]",0.507,0.914,0.799,14.1,6.8
+Graph only,0.288,"[0.202, 0.372]",0.136,0.986,0.43,11.8,7.9
+Rules + model,0.747,"[0.698, 0.796]",0.504,0.91,0.803,14.3,6.9
+Ensemble (all three),0.815,"[0.774, 0.853]",0.628,0.94,0.858,14.1,6.3

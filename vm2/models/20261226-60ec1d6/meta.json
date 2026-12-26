@@ -1,0 +1,80 @@
+{
+  "version": "20261226-60ec1d6",
+  "features": [
+    "log_amount",
+    "amount_ratio",
+    "amount_z",
+    "is_new_device",
+    "is_new_city",
+    "hour_sin",
+    "hour_cos",
+    "cnt_2m",
+    "same_dest_2m",
+    "cnt_15m",
+    "sum_15m",
+    "dests_15m",
+    "account_age_days",
+    "has_profile"
+  ],
+  "graph_features": [
+    "src_in_deg",
+    "src_out_deg",
+    "src_pass_through",
+    "src_component_size",
+    "src_in_cycle3",
+    "dst_in_deg",
+    "dst_out_deg",
+    "dst_pass_through",
+    "dst_component_size",
+    "dst_in_cycle3"
+  ],
+  "behaviour_model": "gradient_boosted_trees",
+  "day12_pr_auc": {
+    "logistic_regression": 0.5575,
+    "gradient_boosted_trees": 0.7471
+  },
+  "day12": {
+    "ml": {
+      "pr_auc": 0.7471,
+      "recall_at_90_precision": 0.577
+    },
+    "graph": {
+      "pr_auc": 0.2512,
+      "recall_at_90_precision": 0.1044
+    },
+    "ensemble": {
+      "pr_auc": 0.829,
+      "recall_at_90_precision": 0.6736
+    },
+    "rules_ml": {
+      "pr_auc": 0.7515,
+      "recall_at_90_precision": 0.5666
+    }
+  },
+  "thresholds": {
+    "ml": {
+      "review": 0.07337523878930496,
+      "block": 0.5747121203514568
+    },
+    "graph": {
+      "review": 0.05428408614289315,
+      "block": 0.7588651619747953
+    },
+    "ensemble": {
+      "review": 0.02105959306798577,
+      "block": 0.5483597164003261
+    },
+    "rules_ml": {
+      "review": 0.012882057980558637,
+      "block": 0.6045767183645088
+    }
+  },
+  "ensemble_weights": {
+    "r1_now": 2.105,
+    "r2_now": -2.208,
+    "r3_now": 1.608,
+    "r4_now": 4.088,
+    "ml_logit": 1.443,
+    "graph_logit": 1.235
+  }
+}

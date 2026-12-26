@@ -11,11 +11,19 @@ Runs exclusively on VM2 (Spark Master/Driver).
 
 import logging
 import sys
+import threading
+import time
+from datetime import timedelta
 
 from pyspark.sql import SparkSession
 
 from app.ingest import parse, split_valid
+from app.live_scoring import score_batch, utcnow
+from app.maintenance import run_maintenance
 from app.rules_distributed import apply_rules_batch
+from app.scoring import Models, needs_models
+from app.snapshot import LiveView
+from app.tables import create_tables
 from app.writers import initialize_iceberg_tables, initialize_rejects_table, write_rejects
 from config.config import config
 
@@ -60,9 +68,84 @@ def build_spark_session() -> SparkSession:
     return builder.getOrCreate()
 
 
-def process_micro_batch(batch_df, batch_id: int):
-    """Applies the rules to one micro-batch. Safe to repeat: every write is an upsert."""
-    apply_rules_batch(batch_df.sparkSession, batch_df, batch_id, config.decisions_table, config.alerts_table)
+class Engine:
+    """Holds what outlives a batch: models, the dashboard view and the maintenance clock."""
+
+    def __init__(self, spark):
+        self.spark, self.mode = spark, config.scoring_mode
+        self.models = Models.load(config.model_path) if needs_models(self.mode) else None
+        self.view, self.lock = None, threading.Lock()
+        self.busy_since, self.last_payment = None, None
+        self.last_maintenance = utcnow()
+        if self.models:
+            create_tables(spark, config.v2_tables)
+        if self.models and config.snapshot_dir:
+            self.view = LiveView(config.snapshot_dir)
+            self.view.seed(spark, config.v2_tables["transaction_scores"], utcnow())
+            threading.Thread(target=self._heartbeat, daemon=True).start()
+
+    def process(self, batch_df, batch_id: int):
+        """One micro-batch. Safe to repeat: every write is keyed by id."""
+        began, self.busy_since = time.time(), time.time()
+        batch = batch_df.persist()
+        try:
+            count = batch.count()
+            if not count:
+                return
+            if self.models:
+                scored = score_batch(self.spark, batch, config.v2_tables, self.models, self.mode)
+                finished = utcnow()
+                if self.view:
+                    rows = scored.toPandas()
+                    self.last_payment = finished
+                scored.unpersist()
+            apply_rules_batch(self.spark, batch, batch_id, config.decisions_table, config.alerts_table)
+            seconds = time.time() - began
+            if self.view:
+                with self.lock:
+                    self.view.add(rows, finished, seconds)
+                self._publish()
+            logger.info("[Batch %d] %d payments in %.1f s", batch_id, count, seconds)
+            self._maintain()
+        finally:
+            batch.unpersist()
+            self.busy_since = None
+
+    def _maintain(self):
+        if self.models and utcnow() - self.last_maintenance > timedelta(minutes=config.maintenance_minutes):
+            run_maintenance(self.spark, config.v2_tables, [config.decisions_table, config.alerts_table], utcnow())
+            self.last_maintenance = utcnow()
+
+    def _publish(self):
+        with self.lock:
+            self.view.publish(self.view.status(
+                utcnow(), mode=self.mode, model_version=self.models.version, executors=self._executors(),
+                late_dropped=self._late_dropped(),
+                last_payment=self.last_payment.isoformat() if self.last_payment else None))
+
+    def _executors(self) -> int:
+        """Live executors, not counting the driver. 0 means everything runs inside the driver."""
+        return self.spark.sparkContext._jsc.sc().getExecutorMemoryStatus().size() - 1
+
+    def _late_dropped(self) -> int:
+        dropped = 0
+        for query in self.spark.streams.active:
+            for progress in query.recentProgress:
+                dropped += sum(op.get("numRowsDroppedByWatermark", 0) for op in progress.get("stateOperators", []))
+        return dropped
+
+    def _heartbeat(self):
+        """Keeps the page fresh when no payments arrive. A stuck batch stops it, so the page turns stale."""
+        while True:
+            time.sleep(10)
+            busy = self.busy_since
+            if busy and time.time() - busy > 60:
+                continue
+            try:
+                if any(q.isActive for q in self.spark.streams.active):
+                    self._publish()
+            except Exception as error:
+                logger.warning("heartbeat skipped: %r", error)
 
 
 def process_rejects(batch_df, batch_id: int):
@@ -81,6 +164,8 @@ def main():
     # Initialize Iceberg tables
     initialize_iceberg_tables(spark, config.decisions_table, config.alerts_table)
     initialize_rejects_table(spark, config.rejects_table)
+    engine = Engine(spark)
+    logger.info("Scoring mode: %s", engine.mode)
 
     # 1. Read Kafka streaming source
     logger.info("Subscribing to Kafka topic: %s", config.kafka_topic)
@@ -108,7 +193,7 @@ def main():
     query = (
         watermarked_stream.writeStream
         .queryName("scoring")
-        .foreachBatch(process_micro_batch)
+        .foreachBatch(engine.process)
         .option("checkpointLocation", config.checkpoint_location)
         .trigger(processingTime=config.trigger_interval)
         .start()
