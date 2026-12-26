@@ -11,4 +11,4 @@ services:
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
     mem_limit: 4g
-    command: pytest -q vm2/tests
+    command: pytest -q vm1/tests vm2/tests
