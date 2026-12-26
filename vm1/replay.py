@@ -104,10 +104,12 @@ def run_live(df, sender):
         time.sleep(1)
 
 
-def run_as_is(df, sender, pace):
+def run_as_is(df, sender, pace, twice=False):
     sent = 0
     for events in chunks_as_is(df):
         sender.send_until_stored(events)
+        if twice:
+            sender.send_until_stored(events)
         sent += len(events)
         time.sleep(len(events) / pace)
     log.info("done: %d payments", sent)
@@ -139,14 +141,17 @@ def main():
     a.add_argument("--rate", type=float, default=100, help="payments per second (as-is and rate modes)")
     a.add_argument("--seconds", type=int, default=180, help="length of a rate run")
     a.add_argument("--limit", type=int, default=0)
+    a.add_argument("--since", type=pd.Timestamp, help="skip payments before this time")
+    a.add_argument("--twice", action="store_true", help="as-is mode: send every payment two times")
     o = a.parse_args()
     df = pd.read_parquet(o.input)
+    df = df[df.event_timestamp >= o.since] if o.since else df
     df = df.head(o.limit) if o.limit else df
     sender = Sender(o.bootstrap, o.topic)
     if o.mode == "live":
         run_live(df, sender)
     elif o.mode == "as-is":
-        run_as_is(df, sender, o.rate)
+        run_as_is(df, sender, o.rate, o.twice)
     else:
         run_rate(df, sender, o.rate, o.seconds)
 

@@ -1,0 +1,157 @@
+# The live system on one machine: Kafka, HDFS, a Spark master with two workers, and the dashboard.
+#   docker compose -f deploy/compose.yml up -d --build
+# Add the failure lab (3 brokers, 2 data nodes, fixed input): see deploy/chaos.sh
+name: fraud
+
+x-logs: &logs
+  driver: json-file
+  options: {max-size: "20m", max-file: "3"}
+
+x-spark: &spark
+  image: ${APP_IMAGE:-fraud-app:dev}
+  restart: unless-stopped
+  logging: *logs
+
+x-kafka: &kafka
+  image: apache/kafka:3.9.1
+  restart: unless-stopped
+  logging: *logs
+  mem_limit: 900m
+
+x-kafka-env: &kafka-env
+  CLUSTER_ID: ZnJhdWQtbW9uaXRvcmluZw
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+  KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_CONTROLLER_QUORUM_VOTERS: ${KAFKA_VOTERS:-1@kafka1:9093}
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: ${REPLICAS:-1}
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_LOG_DIRS: /var/lib/kafka/data
+  KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+
+services:
+  kafka1:
+    <<: *kafka
+    environment: {<<: *kafka-env, KAFKA_NODE_ID: 1, KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka1:9092"}
+    volumes: [kafka1:/var/lib/kafka/data]
+
+  topics:
+    image: apache/kafka:3.9.1
+    depends_on: [kafka1]
+    restart: on-failure
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server ${BROKERS:-kafka1:9092} --create --if-not-exists \
+          --topic ${TOPIC:-transactions-live} --partitions ${PARTITIONS:-4} --replication-factor ${REPLICAS:-1} \
+          --config min.insync.replicas=${MIN_IN_SYNC:-1} --config retention.ms=86400000
+
+  namenode:
+    image: ${HDFS_IMAGE:-fraud-hdfs:dev}
+    build: {context: hadoop}
+    command: namenode
+    hostname: namenode
+    restart: unless-stopped
+    logging: *logs
+    mem_limit: 700m
+    environment: {HDFS_NAMENODE_OPTS: -Xmx384m}
+    volumes: [namenode:/data]
+
+  datanode1:
+    image: ${HDFS_IMAGE:-fraud-hdfs:dev}
+    command: datanode
+    hostname: datanode1
+    depends_on: [namenode]
+    restart: unless-stopped
+    logging: *logs
+    mem_limit: 600m
+    environment: {HDFS_DATANODE_OPTS: -Xmx320m}
+    volumes: [datanode1:/data]
+
+  spark-master:
+    <<: *spark
+    build: {context: .., dockerfile: deploy/Dockerfile.spark, target: app}
+    hostname: spark-master
+    command: spark-class org.apache.spark.deploy.master.Master --host spark-master --port 7077
+    mem_limit: 512m
+    environment:
+      SPARK_DAEMON_MEMORY: 256m
+      SPARK_DAEMON_JAVA_OPTS: -Dspark.deploy.recoveryMode=FILESYSTEM -Dspark.deploy.recoveryDirectory=/state
+    volumes: [master:/state]
+
+  worker1: &worker
+    <<: *spark
+    depends_on: [spark-master]
+    command: spark-class org.apache.spark.deploy.worker.Worker --cores 2 --memory 1g --work-dir /tmp/work spark://spark-master:7077
+    mem_limit: ${WORKER_LIMIT:-1700m}
+    environment:
+      SPARK_DAEMON_MEMORY: 192m
+      SPARK_WORKER_OPTS: -Dspark.worker.cleanup.enabled=true -Dspark.worker.cleanup.appDataTtl=3600
+
+  worker2: *worker
+
+  stream:
+    <<: *spark
+    hostname: stream
+    depends_on: [spark-master, topics, namenode, datanode1]
+    command: bash /work/deploy/run_stream.sh
+    init: true
+    mem_limit: ${DRIVER_LIMIT:-2600m}
+    environment:
+      RUN_ID: ${RUN_ID:-live}
+      SCORING_MODE: ${SCORING_MODE:-ensemble}
+      KAFKA_BOOTSTRAP_SERVERS: ${BROKERS:-kafka1:9092}
+      KAFKA_TOPIC: ${TOPIC:-transactions-live}
+      HDFS_NAMENODE: hdfs://namenode:9000
+      HDFS_REPLICATION: ${HDFS_REPLICATION:-1}
+      TRIGGER_INTERVAL: ${TRIGGER_INTERVAL:-10 seconds}
+      MAX_OFFSETS_PER_TRIGGER: ${MAX_OFFSETS_PER_TRIGGER:-5000}
+      SNAPSHOT_DIR: /snapshot
+      BOOTSTRAP: ${BOOTSTRAP:-live}
+      BOOTSTRAP_UNTIL: ${BOOTSTRAP_UNTIL:-}
+    volumes: [snapshot:/snapshot, data:/data]
+    healthcheck:
+      test: ["CMD", "python3", "/work/deploy/healthcheck.py"]
+      interval: 30s
+      start_period: 300s
+      retries: 3
+
+  replay:
+    <<: *spark
+    depends_on: [topics]
+    command: >
+      bash -c "until [ -f /data/live.parquet ]; do sleep 2; done;
+      exec python3 vm1/replay.py --input /data/live.parquet"
+    init: true
+    mem_limit: 500m
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${BROKERS:-kafka1:9092}
+      KAFKA_TOPIC: ${TOPIC:-transactions-live}
+    volumes: [data:/data]
+
+  web:
+    image: ${WEB_IMAGE:-fraud-web:dev}
+    build: {context: .., dockerfile: deploy/Dockerfile.web}
+    depends_on: [topics]
+    restart: unless-stopped
+    logging: *logs
+    mem_limit: 600m
+    environment:
+      LIVE_DIR: /snapshot
+      KAFKA_BOOTSTRAP_SERVERS: ${BROKERS:-kafka1:9092}
+      KAFKA_TOPIC: ${TOPIC:-transactions-live}
+    volumes: ["snapshot:/snapshot:ro"]
+    ports: ["127.0.0.1:${WEB_PORT:-8501}:8501"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
+      interval: 30s
+      retries: 3
+
+volumes:
+  kafka1:
+  namenode:
+  datanode1:
+  master:
+  snapshot:
+  data:

@@ -7,11 +7,11 @@ tuning step read these days. Model version `20261226-60ec1d6`.
 
 | Setup | PR-AUC (95% range) | Fraud found at 90% precision | Fraud flagged | False alerts per 1,000 payments |
 |---|---|---:|---:|---:|
-| Rules only | 0.16 (0.11 to 0.23) | 0% | 26% | 7.3 |
-| Behaviour model only | 0.75 (0.70 to 0.80) | 51% | 80% | 6.8 |
-| Graph only | 0.29 (0.20 to 0.37) | 14% | 43% | 7.9 |
-| Rules + model | 0.75 (0.70 to 0.80) | 50% | 80% | 6.9 |
-| **Ensemble (all three)** | **0.82 (0.77 to 0.85)** | **63%** | **86%** | **6.3** |
+| Rules only | 0.164 (0.111 to 0.230) | 0% | 26% | 7.3 |
+| Behaviour model only | 0.749 (0.699 to 0.796) | 51% | 80% | 6.8 |
+| Graph only | 0.288 (0.202 to 0.372) | 14% | 43% | 7.9 |
+| Rules + model | 0.747 (0.698 to 0.796) | 50% | 80% | 6.9 |
+| **Ensemble (all three)** | **0.815 (0.774 to 0.853)** | **63%** | **86%** | **6.3** |
 
 Plain accuracy is left out on purpose: approving everything would score 99%.
 
