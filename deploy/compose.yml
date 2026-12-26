@@ -124,7 +124,7 @@ services:
       bash -c "until [ -f /data/live.parquet ]; do sleep 2; done;
       exec python3 vm1/replay.py --input /data/live.parquet"
     init: true
-    mem_limit: 500m
+    mem_limit: 1g
     environment:
       KAFKA_BOOTSTRAP_SERVERS: ${BROKERS:-kafka1:9092}
       KAFKA_TOPIC: ${TOPIC:-transactions-live}
