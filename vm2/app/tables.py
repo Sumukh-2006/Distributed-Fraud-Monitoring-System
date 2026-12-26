@@ -38,12 +38,12 @@ def create_tables(spark, names: dict) -> None:
 
 
 def insert_new(df: DataFrame, table: str, lo: datetime, hi: datetime) -> None:
-    """Adds rows whose transaction_id is not stored yet. [lo, hi] bounds the event times being written."""
-    view = "new_" + table.replace(".", "_")
-    df.createOrReplaceTempView(view)
-    df.sparkSession.sql(f"""
-        MERGE INTO {table} t USING {view} s
-        ON t.transaction_id = s.transaction_id
-           AND t.event_timestamp >= {sql_ts(lo)} AND t.event_timestamp <= {sql_ts(hi)}
-        WHEN NOT MATCHED THEN INSERT *
-    """)
+    """Adds rows whose transaction_id is not stored yet. [lo, hi] bounds the event times being written.
+
+    The stream is the only writer, so "look, then append" cannot race. The append is one atomic
+    commit: after a crash the rows are either all there, and skipped, or all missing. MERGE gives
+    the same result but costs the driver over a second of planning per batch.
+    """
+    stored = df.sparkSession.table(table).where(
+        f"event_timestamp >= {sql_ts(lo)} AND event_timestamp <= {sql_ts(hi)}").select("transaction_id")
+    df.join(stored, "transaction_id", "left_anti").select(*df.columns).coalesce(1).writeTo(table).append()

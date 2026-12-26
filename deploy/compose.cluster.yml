@@ -1,0 +1,31 @@
+# Added by cluster.sh: the same services on three machines, using each machine's own network.
+x-hosts: &on-host
+  network_mode: host
+  extra_hosts:
+    - "kafka1:${IP1}"
+    - "spark-master:${IP1}"
+    - "stream:${IP1}"
+    - "kafka2:${IP2}"
+    - "namenode:${IP2}"
+    - "datanode1:${IP2}"
+    - "worker1:${IP2}"
+    - "kafka3:${IP3}"
+    - "datanode2:${IP3}"
+    - "worker2:${IP3}"
+services:
+  kafka1: *on-host
+  kafka2: *on-host
+  kafka3: *on-host
+  topics: *on-host
+  namenode: *on-host
+  datanode1: *on-host
+  datanode2: *on-host
+  spark-master: *on-host
+  worker1:
+    <<: *on-host
+    command: spark-class org.apache.spark.deploy.worker.Worker --host worker1 --cores 2 --memory 1g --work-dir /tmp/work spark://spark-master:7077
+  worker2:
+    <<: *on-host
+    command: spark-class org.apache.spark.deploy.worker.Worker --host worker2 --cores 2 --memory 1g --work-dir /tmp/work spark://spark-master:7077
+  stream: *on-host
+  replay: *on-host

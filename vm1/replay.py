@@ -15,6 +15,7 @@ import os
 import time
 from datetime import datetime, timedelta, timezone
 
+import numpy as np
 import pandas as pd
 
 log = logging.getLogger("replay")
@@ -47,10 +48,17 @@ def next_events(df: pd.DataFrame, now: datetime, last_sent: datetime) -> list:
     return out
 
 
-def chunks_as_is(df: pd.DataFrame):
-    """The file in order, cut where event time crosses a 20 s boundary."""
-    seconds = df.event_timestamp.astype("datetime64[ns]").astype("int64") // 1_000_000_000 // CHUNK_SECONDS
-    for _, rows in df.groupby(seconds, sort=False):
+def chunks_as_is(df: pd.DataFrame, late_every: int = 0, late_by: int = 0):
+    """The file in order, cut where event time crosses a 20 s boundary.
+
+    With late_every=100 and late_by=40, every 100th payment is sent 40 s of event time too late.
+    """
+    due = df.event_timestamp.astype("datetime64[ns]").astype("int64") // 1_000_000_000
+    if late_every:
+        due = due + (np.arange(len(df)) % late_every == late_every - 1) * late_by
+        order = np.argsort(due.to_numpy(), kind="stable")
+        df, due = df.iloc[order], due.iloc[order]
+    for _, rows in df.groupby(due // CHUNK_SECONDS, sort=False):
         yield _messages(rows)
 
 
@@ -104,9 +112,9 @@ def run_live(df, sender):
         time.sleep(1)
 
 
-def run_as_is(df, sender, pace, twice=False):
+def run_as_is(df, sender, pace, twice=False, late_every=0, late_by=0):
     sent = 0
-    for events in chunks_as_is(df):
+    for events in chunks_as_is(df, late_every, late_by):
         sender.send_until_stored(events)
         if twice:
             sender.send_until_stored(events)
@@ -144,6 +152,8 @@ def main():
     a.add_argument("--limit", type=int, default=0)
     a.add_argument("--since", type=pd.Timestamp, help="skip payments before this time")
     a.add_argument("--twice", action="store_true", help="as-is mode: send every payment two times")
+    a.add_argument("--late-every", type=int, default=0, help="as-is mode: hold back every Nth payment")
+    a.add_argument("--late-by", type=int, default=0, help="as-is mode: seconds of event time to hold it back")
     o = a.parse_args()
     df = pd.read_parquet(o.input)
     df = df[df.event_timestamp >= o.since] if o.since else df
@@ -152,7 +162,7 @@ def main():
     if o.mode == "live":
         run_live(df, sender)
     elif o.mode == "as-is":
-        run_as_is(df, sender, o.rate, o.twice)
+        run_as_is(df, sender, o.rate, o.twice, o.late_every, o.late_by)
     else:
         run_rate(df, sender, o.rate, o.seconds, o.tag)
 
