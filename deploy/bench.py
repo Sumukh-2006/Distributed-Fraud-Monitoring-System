@@ -55,8 +55,8 @@ class Bench:
         self.dc("run", "--rm", "topics", stdout=subprocess.DEVNULL)
         self.dc("up", "-d", "--no-deps", "stream")
         self.wait("Streaming query started", 420)
-        self.send(20, 45, "WARM-")  # the first batches also start Python and compile code
-        self.measure("WARM-", 900)
+        # The first batches also start Python and compile code, so they are not measured
+        self.measure("WARM-", self.send(20, 60, "WARM-"))
 
     def wait(self, text, seconds):
         until = time.time() + seconds
