@@ -11,6 +11,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source deploy/.env
+# The core limit is per region, so another region lets this run next to the live site.
+REGION=${CLUSTER_REGION:-$AZURE_REGION}
 GROUP=fraud-v2-cluster SIZE=${CLUSTER_SIZE:-Standard_B2as_v2} KEY=$HOME/.ssh/fraud_v2 OUT=evidence/v2_cluster
 UNTIL=2026-12-12T12:00:00 PAYMENTS=5000 RATE=50 STATE=.superpowers/cluster.env
 mkdir -p "$OUT/runs" .superpowers
@@ -28,7 +30,7 @@ dc() { on "$1" "cd /opt/fraud && $(settings) sudo -E docker compose -f deploy/co
 create() {
   local me; me=$(curl -sS https://checkip.amazonaws.com)
   [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N '' -C fraud-v2 -f "$KEY"
-  az group create -n $GROUP -l "$AZURE_REGION" -o none
+  az group create -n $GROUP -l "$REGION" -o none
   az network nsg create -g $GROUP -n nsg -o none
   az network nsg rule create -g $GROUP --nsg-name nsg -n ssh --priority 100 --access Allow --protocol Tcp \
     --destination-port-ranges 22 --source-address-prefixes "$me/32" -o none
@@ -38,6 +40,7 @@ create() {
       --admin-username azureuser --ssh-key-values "$KEY.pub" --vnet-name net --subnet lab --nsg nsg \
       --private-ip-address "10.20.0.1$i" --public-ip-sku Standard -o none &
   done; wait
+  [ "$(az vm list -g $GROUP --query 'length(@)' -o tsv)" = 3 ] || { echo "Azure did not create all three. Try another CLUSTER_SIZE or CLUSTER_REGION, after: $0 destroy"; exit 1; }
   : > $STATE
   for i in 1 2 3; do echo "IP$i=10.20.0.1$i PUB$i=$(az vm show -d -g $GROUP -n "m$i" --query publicIps -o tsv)" >> $STATE; done
   echo "three machines are up"
