@@ -1,0 +1,1 @@
+{"clean_rows": 5000, "rows": 4964, "duplicates": 0, "missing": 36, "extra": 0, "ml_score": 14, "graph_score": 20, "ensemble_score": 28, "final_score": 28, "final_decision": 2, "reasons": 7, "model_version": 0, "graph_snapshot": 0, "v1_decision": 4, "v1_rules": 4, "same": false}
