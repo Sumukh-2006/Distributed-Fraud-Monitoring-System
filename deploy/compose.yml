@@ -84,7 +84,7 @@ services:
     <<: *spark
     depends_on: [spark-master]
     command: spark-class org.apache.spark.deploy.worker.Worker --cores 2 --memory 1g --work-dir /tmp/work spark://spark-master:7077
-    mem_limit: ${WORKER_LIMIT:-2200m}
+    mem_limit: ${WORKER_LIMIT:-2600m}
     environment:
       SPARK_DAEMON_MEMORY: 192m
       SPARK_WORKER_OPTS: -Dspark.worker.cleanup.enabled=true -Dspark.worker.cleanup.appDataTtl=3600
@@ -97,7 +97,7 @@ services:
     depends_on: [spark-master, topics, namenode, datanode1]
     command: bash /work/deploy/run_stream.sh
     init: true
-    mem_limit: ${DRIVER_LIMIT:-3000m}
+    mem_limit: ${DRIVER_LIMIT:-3400m}
     environment:
       RUN_ID: ${RUN_ID:-live}
       SCORING_MODE: ${SCORING_MODE:-ensemble}

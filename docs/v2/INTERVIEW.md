@@ -93,7 +93,7 @@ Up to 1 minute late is accepted. Later than that is dropped, and the Health page
 
 **What would you change at 100 times the traffic?**
 More partitions and workers first, since the rules, features and models already run on the workers. Then the graph: group sizes would go back
-to GraphFrames above 20,000 links. Then a second NameNode. The thresholds would need retraining, because dense traffic changes the graph.
+to GraphFrames above 100,000 links. Then a second NameNode. The thresholds would need retraining, because dense traffic changes the graph.
 
 ## Tell me about a hard bug
 

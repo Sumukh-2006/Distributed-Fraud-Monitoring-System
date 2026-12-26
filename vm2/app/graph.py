@@ -16,7 +16,7 @@ from app.history import sql_ts
 LOOKBACK_SECONDS = 900
 SNAPSHOT_SECONDS = 60
 GRACE_SECONDS = 30
-SMALL_GRAPH = 20_000  # links; a live snapshot has a few hundred
+SMALL_GRAPH = 100_000  # links; a live snapshot has a few hundred. Both ways take about 3 s at 180,000
 ACCOUNT_COLS = ["in_deg", "out_deg", "pass_through", "component_size", "in_cycle3"]
 GRAPH_COLS = [f"{side}_{c}" for side in ("src", "dst") for c in ACCOUNT_COLS]
 SCHEMA = ("snapshot_ts timestamp, account long, in_deg double, out_deg double, pass_through double, "
@@ -48,7 +48,7 @@ def _cycles(edges: DataFrame) -> DataFrame:
 
 
 def _group_sizes_small(spark, links: DataFrame) -> DataFrame:
-    """Union-find in memory. Same answer as GraphFrames, without seconds of overhead for a few hundred edges."""
+    """Union-find in memory. Same answer as GraphFrames, without GraphFrames' thousands of small tasks."""
     parent = {}
 
     def root(x):
