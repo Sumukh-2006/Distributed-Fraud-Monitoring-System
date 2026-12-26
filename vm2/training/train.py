@@ -27,7 +27,7 @@ from training.metrics import (average_precision, recall_at_precision, threshold_
                               threshold_for_rate)
 
 NORMAL_SAMPLE = 0.2
-FLAG_RATE = 0.03
+FLAG_RATE = 0.015
 BLOCK_PRECISION = 0.90
 
 
