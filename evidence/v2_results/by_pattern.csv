@@ -1,0 +1,6 @@
+setup,account_takeover,large_amount,mule_ring,round_trip,velocity_burst
+Rules only,0.0,1.0,0.0,0.0,0.656
+Behaviour model only,0.979,1.0,0.676,0.647,0.836
+Graph only,0.097,1.0,0.727,0.059,0.18
+Rules + model,0.979,1.0,0.683,0.657,0.836
+Ensemble (all three),0.979,1.0,0.896,0.5,0.836

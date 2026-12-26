@@ -16,6 +16,7 @@ from app.history import sql_ts
 LOOKBACK_SECONDS = 900
 SNAPSHOT_SECONDS = 60
 GRACE_SECONDS = 30
+SMALL_GRAPH = 20_000  # links; a live snapshot has a few hundred
 ACCOUNT_COLS = ["in_deg", "out_deg", "pass_through", "component_size", "in_cycle3"]
 GRAPH_COLS = [f"{side}_{c}" for side in ("src", "dst") for c in ACCOUNT_COLS]
 SCHEMA = ("snapshot_ts timestamp, account long, in_deg double, out_deg double, pass_through double, "
@@ -46,10 +47,36 @@ def _cycles(edges: DataFrame) -> DataFrame:
         F.col("x.t").alias("first_t"), F.col("z.t").alias("last_t"))
 
 
-def graph_features(spark, edges: DataFrame, snapshots: list) -> DataFrame:
-    """One row per (snapshot_ts, account) seen in the 15 minutes before each snapshot."""
+def _group_sizes_small(spark, links: DataFrame) -> DataFrame:
+    """Union-find in memory. Same answer as GraphFrames, without seconds of overhead for a few hundred edges."""
+    parent = {}
+
+    def root(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, b in links.collect():
+        parent[root(a)] = root(b)
+    size = {}
+    for x in parent:
+        size[root(x)] = size.get(root(x), 0) + 1
+    return spark.createDataFrame([(x, size[root(x)]) for x in parent], "id long, component_size long")
+
+
+def _group_sizes_large(links: DataFrame) -> DataFrame:
     from graphframes import GraphFrame
 
+    vertices = links.select(F.col("src").alias("id")).union(links.select("dst")).distinct()
+    groups = GraphFrame(vertices, links).connectedComponents(algorithm="graphx")
+    return groups.join(groups.groupBy("component").agg(F.count("*").alias("component_size")), "component") \
+        .select("id", "component_size")
+
+
+def graph_features(spark, edges: DataFrame, snapshots: list) -> DataFrame:
+    """One row per (snapshot_ts, account) seen in the 15 minutes before each snapshot."""
     snapshots = sorted(set(snapshots))
     lo, hi = snapshots[0] - timedelta(seconds=LOOKBACK_SECONDS), snapshots[-1]
     snaps = F.broadcast(spark.createDataFrame([(s,) for s in snapshots], "snapshot_ts timestamp")
@@ -67,7 +94,7 @@ def graph_features(spark, edges: DataFrame, snapshots: list) -> DataFrame:
     def active(first, last):
         return (F.col(first) >= F.col("s") - LOOKBACK_SECONDS) & (F.col(last) < F.col("s"))
 
-    # Few snapshots: compare with each. Many: only the 15 that can see an edge, found by arithmetic.
+    # An edge is visible to the 15 snapshots after it.
     minute = F.expr(f"explode(sequence(t DIV {SNAPSHOT_SECONDS} + 1, (t + {LOOKBACK_SECONDS}) DIV {SNAPSHOT_SECONDS}))")
     seen = (
         edges.withColumn("m", minute).withColumn("s", F.col("m") * SNAPSHOT_SECONDS)
@@ -81,9 +108,8 @@ def graph_features(spark, edges: DataFrame, snapshots: list) -> DataFrame:
 
     vid = lambda c: F.xxhash64("s", c)  # noqa: E731
     links = seen.select(vid("source_account").alias("src"), vid("destination_account").alias("dst")).distinct()
-    vertices = links.select(F.col("src").alias("id")).union(links.select("dst")).distinct()
-    components = GraphFrame(vertices, links).connectedComponents(algorithm="graphx")
-    sizes = components.join(components.groupBy("component").agg(F.count("*").alias("component_size")), "component")
+    small = links.persist().count() <= SMALL_GRAPH
+    sizes = _group_sizes_small(spark, links) if small else _group_sizes_large(links)
 
     cycles = _cycles(edges).join(snaps, active("first_t", "last_t")).select(
         "snapshot_ts", "account", F.lit(1.0).alias("in_cycle3")).distinct()
@@ -104,8 +130,8 @@ def graph_features(spark, edges: DataFrame, snapshots: list) -> DataFrame:
     )
     rows = result.persist()
     rows.count()
-    seen.unpersist()
-    edges.unpersist()
+    for frame in (seen, edges, links):
+        frame.unpersist()
     return rows
 
 
