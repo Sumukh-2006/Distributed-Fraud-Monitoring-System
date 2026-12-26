@@ -28,3 +28,14 @@ def test_demo_totals(monkeypatch):
 def test_live_source_is_offered_only_when_enabled(monkeypatch):
     assert source_options(run(monkeypatch)) is None
     assert source_options(run(monkeypatch, live="1")) == ["DEMO", "LIVE"]
+
+
+def test_searches_are_plain_text_not_patterns(monkeypatch):
+    """A visitor could freeze the site for everyone with a costly regular expression, or break it with one bracket."""
+    labels = [box.label for box in run(monkeypatch).text_input]
+    assert len(labels) >= 3
+    for i in range(len(labels)):
+        at = run(monkeypatch)
+        assert at.text_input[i].proto.max_chars
+        at.text_input[i].set_value("(").run()
+        assert not at.exception, labels[i]

@@ -70,6 +70,8 @@ class AppConfig:
     watermark_delay: str = "1 minute"
     window_duration_seconds: int = 120
     window_slide_seconds: int = 30
+    # Kafka may have deleted unread payments while the live site was switched off. True: stop. False: carry on.
+    fail_on_data_loss: bool = os.getenv("FAIL_ON_DATA_LOSS", "true").lower() == "true"
     trigger_interval: str = os.getenv("TRIGGER_INTERVAL", "10 seconds")
 
     # Thresholds

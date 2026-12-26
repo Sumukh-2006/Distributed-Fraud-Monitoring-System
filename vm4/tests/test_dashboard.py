@@ -49,6 +49,7 @@ def state(request, tmp_path, monkeypatch):
     monkeypatch.setenv("RECORDED_DIR", str(tmp_path / "none"))
     st.cache_data.clear()
     st.cache_resource.clear()
+    monkeypatch.setattr(feed, "LIVE_SITE", "http://127.0.0.1:9")  # nothing listens here
     kind = request.param
     if kind != "empty":
         publish(tmp_path / "x", now - timedelta(minutes=5 if kind == "delayed" else 0), rows=kind != "quiet")
@@ -99,6 +100,13 @@ def test_a_launch_starts_the_shared_countdown(state, monkeypatch):
     assert [e["transaction_id"].startswith("SIM-takeover-") for e in sent] == [True]
 
 
+@pytest.mark.parametrize("state", ["recorded"], indirect=True)
+@pytest.mark.parametrize("on", [True, False])
+def test_the_saved_copy_links_to_the_live_site_only_while_it_is_on(state, on, monkeypatch):
+    monkeypatch.setattr(feed, "live_site_is_on", lambda: on)
+    assert len(render("live").get("link_button")) == int(on)
+
+
 def test_groups_join_flagged_accounts_and_mark_demos():
     at = datetime(2026, 12, 26)
     rows = [payment(1, 1, 2, "BLOCK", at), payment(2, 2, 3, "REVIEW", at), payment(3, 3, 1, "APPROVE", at),
@@ -109,3 +117,20 @@ def test_groups_join_flagged_accounts_and_mark_demos():
 
 def test_indian_grouping():
     assert [rupees(x) for x in (0, 999, 1000, 600000, 12345678)] == ["₹0", "₹999", "₹1,000", "₹6,00,000", "₹1,23,45,678"]
+
+
+@pytest.mark.parametrize("state", ["live"], indirect=True)
+@pytest.mark.parametrize("minutes,warned", [(0, False), (5, True)])
+def test_a_running_system_without_payments_says_so(state, minutes, warned, tmp_path):
+    path = tmp_path / "x" / "current" / "status.json"
+    last = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=minutes)
+    path.write_text(json.dumps({**json.loads(path.read_text()), "last_payment": last.isoformat()}))
+    st.cache_data.clear()
+    assert any("No new payments" in w.value for w in render("health").warning) == warned
+
+
+@pytest.mark.parametrize("sent,share,want", [(0.0, 2.0, "None yet"), (3.0, 0.95, "95%"), (3.0, 2.0, "200% or more")])
+def test_money_passed_on_reads_sensibly(sent, share, want):
+    from look import passed_on
+
+    assert passed_on({"src_in_deg": 1.0, "src_out_deg": sent, "src_pass_through": share}) == want

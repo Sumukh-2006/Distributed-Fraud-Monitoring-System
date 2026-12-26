@@ -45,3 +45,9 @@ prediction for real payments. Traffic was about 0.5 payments per second; at a mu
 different and the model would need retraining.
 
 The numbers come from `python -m training.ablation`; raw output is in `evidence/v2_results/`.
+
+## On data we did not design
+
+The same features and models, retrained on IBM's public anti-money-laundering dataset, reach a PR-AUC of 0.206 where
+chance gives 0.001. That is far below the 0.815 above, and the rules alone do no better than chance.
+Details and limits: [`evidence/v2_external`](../../evidence/v2_external/README.md).

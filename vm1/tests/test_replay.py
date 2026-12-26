@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from generate_v2 import V1_COLUMNS, generate
-from replay import SPAN, chunks_as_is, next_events
+from replay import SPAN, chunks_as_is, next_events, rate_payment
 
 START = date(2026, 11, 30)
 
@@ -74,3 +74,31 @@ def test_as_is_chunks_keep_every_row_in_order_and_are_short(df):
     assert [e["transaction_id"] for c in chunks for e in c] == list(part.transaction_id)
     assert all((when(c[-1]) - when(c[0])).total_seconds() < 20 for c in chunks)
     assert pd.Timestamp(chunks[0][0]["event_timestamp"]).tz_localize(None) == part.event_timestamp.iloc[0]
+
+
+def test_late_payments_are_held_back_and_none_is_lost():
+    from datetime import date
+
+    from generate_v2 import generate
+    from replay import chunks_as_is
+
+    df = generate(seed=3, start=date(2026, 11, 30), days=1, tps=0.05, accounts=300).head(1000)
+    normal = [e for c in chunks_as_is(df) for e in c]
+    held = [e for c in chunks_as_is(df, late_every=100, late_by=3600) for e in c]
+    assert sorted(e["transaction_id"] for e in held) == sorted(e["transaction_id"] for e in normal)
+    late = {normal[i]["transaction_id"] for i in range(99, 1000, 100)}
+    newest, behind = "", set()
+    for e in held:
+        if e["event_timestamp"] < newest:
+            behind.add(e["transaction_id"])
+        newest = max(newest, e["event_timestamp"])
+    assert behind and behind <= late
+
+
+def test_a_faster_rate_can_mean_more_customers_not_busier_ones():
+    rows = [{"source_account": 1, "destination_account": 2, "amount": 5.0}, {"source_account": 3, "destination_account": 1, "amount": 6.0}]
+    sent = [rate_payment(rows, i, 3) for i in range(6)]
+    assert len({r["source_account"] for r in sent}) == 6  # nobody pays twice
+    assert [r["amount"] for r in sent] == [5, 5, 5, 6, 6, 6]
+    assert all(r["source_account"] // 1_000_000 == r["destination_account"] // 1_000_000 for r in sent)
+    assert [rate_payment(rows, i, 1) for i in range(3)] == [rows[0], rows[1], rows[0]]

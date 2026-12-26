@@ -84,7 +84,7 @@ services:
     <<: *spark
     depends_on: [spark-master]
     command: spark-class org.apache.spark.deploy.worker.Worker --cores 2 --memory 1g --work-dir /tmp/work spark://spark-master:7077
-    mem_limit: ${WORKER_LIMIT:-1700m}
+    mem_limit: ${WORKER_LIMIT:-2600m}
     environment:
       SPARK_DAEMON_MEMORY: 192m
       SPARK_WORKER_OPTS: -Dspark.worker.cleanup.enabled=true -Dspark.worker.cleanup.appDataTtl=3600
@@ -97,7 +97,7 @@ services:
     depends_on: [spark-master, topics, namenode, datanode1]
     command: bash /work/deploy/run_stream.sh
     init: true
-    mem_limit: ${DRIVER_LIMIT:-2600m}
+    mem_limit: ${DRIVER_LIMIT:-3400m}
     environment:
       RUN_ID: ${RUN_ID:-live}
       SCORING_MODE: ${SCORING_MODE:-ensemble}
@@ -106,6 +106,7 @@ services:
       HDFS_NAMENODE: hdfs://namenode:9000
       HDFS_REPLICATION: ${HDFS_REPLICATION:-1}
       TRIGGER_INTERVAL: ${TRIGGER_INTERVAL:-10 seconds}
+      FAIL_ON_DATA_LOSS: ${FAIL_ON_DATA_LOSS:-false}
       MAX_OFFSETS_PER_TRIGGER: ${MAX_OFFSETS_PER_TRIGGER:-5000}
       SNAPSHOT_DIR: /snapshot
       BOOTSTRAP: ${BOOTSTRAP:-live}
@@ -124,7 +125,7 @@ services:
       bash -c "until [ -f /data/live.parquet ]; do sleep 2; done;
       exec python3 vm1/replay.py --input /data/live.parquet"
     init: true
-    mem_limit: 500m
+    mem_limit: 1g
     environment:
       KAFKA_BOOTSTRAP_SERVERS: ${BROKERS:-kafka1:9092}
       KAFKA_TOPIC: ${TOPIC:-transactions-live}
