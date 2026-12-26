@@ -48,6 +48,6 @@ The same test then took 18.1 s instead of 264.8 s for 95% of decisions.
   the same 20,000 accounts, so each paid far more often and up to a third of payments looked like bursts. That is the harder case.
 - The extra accounts have no payment history, so looking up their usual behaviour is cheaper than it would be for real customers.
 - Three minutes per rate does not show slow growth over days.
-- The 50 and 200 runs used commit `6938bf6`, the others `ddb4b34`, which differs in input checks and the batch size limit.
+- The 50 and 200 runs used commit `320f9be`, the others `6c5c670`, which differs in input checks and the batch size limit.
 
 Repeat it with `python3 deploy/bench.py`. Raw numbers: [`rates.csv`](rates.csv).
