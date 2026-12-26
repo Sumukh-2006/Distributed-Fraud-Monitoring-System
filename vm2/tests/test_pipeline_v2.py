@@ -146,8 +146,10 @@ def test_live_history_matches_what_the_replay_sends(spark, pdf):
 def test_maintenance_keeps_the_data_and_shrinks_the_file_count(spark, clean):
     names, before = clean
     table = names["events"]
+    # Files are merged per day, and only from 10 up, so all 12 small ones must belong to the same day.
+    day = spark.table(table).agg(F.to_date(F.max("event_timestamp"))).first()[0]
     for _ in range(12):
-        spark.table(table).limit(1).coalesce(1).writeTo(table).append()
+        spark.table(table).where(F.to_date("event_timestamp") == day).limit(1).coalesce(1).writeTo(table).append()
     files, rows = spark.table(f"{table}.files").count(), spark.table(table).count()
     run_maintenance(spark, names, [], datetime(2026, 12, 3))
     assert spark.table(f"{table}.files").count() < files and spark.table(table).count() == rows
