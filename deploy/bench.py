@@ -35,7 +35,7 @@ class Bench:
     def __init__(self, partitions, workers, squeeze=False):
         self.run = f"bench_{int(time.time())}"
         self.env = {**os.environ, "COMPOSE_PROJECT_NAME": "fraudbench", "RUN_ID": self.run, "TOPIC": self.run,
-                    "PARTITIONS": str(partitions), "MAX_OFFSETS_PER_TRIGGER": "50000"}
+                    "PARTITIONS": str(partitions), "MAX_OFFSETS_PER_TRIGGER": "10000"}
         self.partitions, self.workers, self.squeeze = partitions, workers, squeeze
 
     def dc(self, *args, **kw):

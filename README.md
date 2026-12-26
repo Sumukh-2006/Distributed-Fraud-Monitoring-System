@@ -15,52 +15,80 @@
 
 </div>
 
-## Watch it in under a minute
+## See it
 
-https://github.com/user-attachments/assets/3fb17a78-c043-4107-b4e5-d0fc084e87ad
+[![A mule ring found by the system: one account pays six others, and each passes the money on](docs/v2/media/ring.png)](docs/v2/media/ring-demo.mp4)
 
-**[Open the demo dashboard](https://distributed-fraud-monitoring-system.streamlit.app/)** (runs on the bundled test dataset)
+**[Watch a mule ring get caught](docs/v2/media/ring-demo.mp4)** (86 seconds) or **[open the demo](https://distributed-fraud-monitoring-system.streamlit.app/)**. The demo is always on and shows a recorded run. When the live system is on, it links there, and you can launch a fraud yourself.
 
 ## What it does
 
-Payments stream in, and each one gets a clear verdict: **approve**, **review** or **block**. Every alert comes with a plain-English reason. The whole thing runs across several machines and keeps going when one of them fails.
+Synthetic payments stream through Kafka. Spark scores each one within seconds as **approve**, **review** or **block**, with reasons in plain English. Three detectors work together, because each misses something:
 
-<table>
-  <tr>
-    <td width="33%" valign="top"><h3>Four warning signs</h3>One huge payment, a rapid burst, a large total, or repeated transfers to the same account.</td>
-    <td width="33%" valign="top"><h3>A clear verdict</h3>No signs means approve. One means review. Two or more means block.</td>
-    <td width="33%" valign="top"><h3>Checked, not assumed</h3>A separate verifier compares every decision with a known answer key.</td>
-  </tr>
-</table>
+| Detector | Good at | Misses |
+|---|---|---|
+| Four fixed rules | Very large payments and rapid bursts | Anything within the limits |
+| Behaviour model | Payments unusual for that account | Mule payments that look normal one by one |
+| Account graph | Groups moving money together | A single stolen phone |
 
-## How it works
+## Does it work?
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-dark.svg">
-  <img src="docs/assets/flow-light.svg" width="100%" alt="Kafka to Spark to Iceberg on HDFS, then the dashboard and verifier">
-</picture>
+Measured once on two days of payments that were never used for training or tuning (86,532 payments, 793 of them fraud):
+
+| | PR-AUC | Fraud flagged | False alerts per 1,000 honest payments |
+|---|---:|---:|---:|
+| Rules only | 0.164 | 26% | 7.3 |
+| Behaviour model only | 0.749 | 80% | 6.8 |
+| **All three together** | **0.815** | **86%** | **6.3** |
+
+The graph raises the share of mule-ring payments flagged from 68% to 90%. Full tables, including where the combination is worse: [results](docs/v2/RESULTS.md).
 
 ## We tried to break it
 
-| What we did | What happened |
-|---|---|
-| Normal run | **1,990 decisions, 129 alerts, 0 mismatches** |
-| Killed a worker mid-run | Spark replaced it, results still matched |
-| Killed the master and driver | Resumed from the same checkpoint after a manual restart, results still matched |
-| Sent data under 1 minute late | Accepted, no decision changed |
-| Sent data over 1 minute late | 7 late rows left out, as designed |
+The same 5,000 payments were scored with and without each failure, and every stored row was compared.
 
-Our first full run failed because of a timezone bug, and the verifier caught it. Logs, reports and screenshots are in [`evidence/`](evidence/README.md).
+| What we did | Longest pause | Rows different |
+|---|---:|---:|
+| Killed a Spark worker | 12 s | 0 of 5,000 |
+| Killed the driver | 58 s | 0 of 5,000 |
+| Stopped the Spark master for 30 s | 14 s | 0 of 5,000 |
+| Killed a Kafka broker | 19 s | 0 of 5,000 |
+| Killed an HDFS data node | 13 s | 0 of 5,000 |
+| Stopped the HDFS NameNode for 30 s | 97 s | 0 of 5,000 |
+| Sent every payment twice | 12 s | 0 of 5,000 |
 
-## The dashboard
+That was on one computer ([report](evidence/v2_failures/README.md)). @@CLUSTER_README@@
 
-<img src="docs/assets/screen-1.png" alt="FraudWatch dashboard showing totals, rule activity and charts">
+## How fast is it?
 
-<sub>Running in demo mode on the project's test dataset.</sub>
+@@SPEED_README@@
 
-## Try the dashboard
+## How it works
 
-Open it [online](https://distributed-fraud-monitoring-system.streamlit.app/), or run it yourself. This part needs no cluster:
+```mermaid
+flowchart LR
+  replay[Payment replay] --> kafka[Kafka]
+  kafka --> spark[Spark, every 10 s]
+  spark --> rules[Fixed rules]
+  spark --> behaviour[Behaviour model]
+  spark --> graph[Account graph, every minute]
+  rules --> decide[Combined score and reasons]
+  behaviour --> decide
+  graph --> decide
+  decide --> iceberg[Iceberg tables on HDFS]
+  iceberg --> site[Website]
+```
+
+## What it does not prove
+
+- The payments are synthetic and we designed the fraud, so these scores show that the system works, not how it would do at a bank. On IBM's public dataset the same approach reaches a PR-AUC of only 0.206, where chance is 0.001 ([details](evidence/v2_external/README.md)).
+- It is near real-time. The graph is 30 to 90 seconds old, so the first payments of a ring can pass.
+- The HDFS NameNode and the Spark driver are single points of failure. The system recovers, but it pauses.
+- The live site runs on one machine. The three-machine cluster was a temporary test.
+
+## Run it yourself
+
+Only the website, with the recorded run:
 
 ```bash
 git clone https://github.com/Sumukh-2006/Distributed-Fraud-Monitoring-System.git
@@ -69,13 +97,23 @@ pip install -r requirements.txt
 streamlit run vm4/dashboard/app.py
 ```
 
+The whole live system, with Docker and about 12 GB of memory. Then open http://localhost:8501:
+
+```bash
+docker compose -f deploy/compose.yml up -d --build
+```
+
 To run the tests, with Docker as the only requirement:
 
 ```bash
 docker compose -f deploy/compose.test.yml run --rm --build test
 ```
 
-For the full cluster, rules and table layouts, see the [technical guide](docs/GUIDE.md).
+More: [put it online](docs/v2/HANDOVER.md), [questions and answers](docs/v2/INTERVIEW.md), [study guide](docs/v2/STUDY_GUIDE.md), [dataset card](docs/v2/DATASET_CARD.md).
+
+## The first version
+
+Version 1 used the four rules only and ran on three laptops. Its [video](https://github.com/user-attachments/assets/3fb17a78-c043-4107-b4e5-d0fc084e87ad), [technical guide](docs/GUIDE.md) and [evidence](evidence/README.md) are still here, and its rules still run inside version 2.
 
 <details>
 <summary><b>The exact rules</b></summary>
