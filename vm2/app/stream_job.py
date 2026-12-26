@@ -14,6 +14,7 @@ import os
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 
 from pyspark.sql import SparkSession
@@ -78,7 +79,9 @@ class Engine:
         self.models = Models.load(config.model_path) if needs_models(self.mode) else None
         self.view, self.lock = None, threading.Lock()
         self.busy_since, self.last_payment = None, None
+        self.rejected = spark.table(config.rejects_table).count()
         self.last_maintenance = utcnow()
+        self.pool = ThreadPoolExecutor(1, thread_name_prefix="rules")
         if self.models:
             create_tables(spark, config.v2_tables)
         if self.models and config.snapshot_dir:
@@ -94,14 +97,21 @@ class Engine:
             count = batch.count()
             if not count:
                 return
-            if self.models:
-                scored = score_batch(self.spark, batch, config.v2_tables, self.models, self.mode)
-                finished = utcnow()
-                if self.view:
-                    rows = scored.toPandas()
-                    self.last_payment = finished
-                scored.unpersist()
-            apply_rules_batch(self.spark, batch, batch_id, config.decisions_table, config.alerts_table)
+            # The v1 rules and the v2 scores write to different tables, so they run side by side.
+            # Both are safe to repeat: if either fails, Spark replays the whole batch.
+            rules = self.pool.submit(apply_rules_batch, self.spark, batch, batch_id,
+                                     config.decisions_table, config.alerts_table)
+            try:
+                if self.models:
+                    scored = score_batch(self.spark, batch, config.v2_tables, self.models, self.mode)
+                    finished = utcnow()
+                    if self.view:
+                        rows = scored.toPandas()
+                        self.last_payment = finished
+                    scored.unpersist()
+            finally:
+                wait([rules])  # never leave it running into the next batch
+            rules.result()
             seconds = time.time() - began
             if self.view:
                 with self.lock:
@@ -113,6 +123,10 @@ class Engine:
             batch.unpersist()
             self.busy_since = None
 
+    def process_rejects(self, batch_df, batch_id: int):
+        write_rejects(self.spark, batch_df, config.rejects_table)
+        self.rejected = self.spark.table(config.rejects_table).count()
+
     def _maintain(self):
         if self.models and utcnow() - self.last_maintenance > timedelta(minutes=config.maintenance_minutes):
             run_maintenance(self.spark, config.v2_tables, [config.decisions_table, config.alerts_table], utcnow())
@@ -122,7 +136,7 @@ class Engine:
         with self.lock:
             self.view.publish(self.view.status(
                 utcnow(), mode=self.mode, model_version=self.models.version, executors=self._executors(),
-                late_dropped=self._late_dropped(),
+                late_dropped=self._late_dropped(), rejected=self.rejected,
                 last_payment=self.last_payment.isoformat() if self.last_payment else None))
 
     def _executors(self) -> int:
@@ -151,10 +165,6 @@ class Engine:
                     self._publish()
             except Exception as error:
                 logger.warning("heartbeat skipped: %r", error)
-
-
-def process_rejects(batch_df, batch_id: int):
-    write_rejects(batch_df.sparkSession, batch_df, config.rejects_table)
 
 
 def main():
@@ -206,7 +216,7 @@ def main():
     (
         rejected.writeStream
         .queryName("rejects")
-        .foreachBatch(process_rejects)
+        .foreachBatch(engine.process_rejects)
         .option("checkpointLocation", config.checkpoint_location + "_rejects")
         .trigger(processingTime="60 seconds")
         .start()

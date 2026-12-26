@@ -10,12 +10,15 @@ export PYSPARK_PYTHON=python3
 
 if [ ! -f /data/live.parquet ]; then
   python3 /work/vm1/generate_v2.py --out /data/live.tmp.parquet --seed 4242
+  python3 /work/vm1/scenarios.py --add-baseline /data/live.tmp.parquet
   mv /data/live.tmp.parquet /data/live.parquet
 fi
 
 SUBMIT=(spark-submit --master "$SPARK_MASTER_URL"
   --driver-memory "${DRIVER_MEMORY:-1300m}" --executor-memory 1g
   --conf spark.driver.host=stream --conf spark.driver.bindAddress=0.0.0.0
+  # Do not idle up to 3 s per stage hoping for a data-local slot: batches are tiny and the network is fast.
+  --conf spark.locality.wait=0s
   --conf spark.sql.shuffle.partitions=4 --conf spark.default.parallelism=4
   --conf "spark.hadoop.dfs.replication=${HDFS_REPLICATION:-1}"
   --conf spark.hadoop.dfs.client.block.write.replace-datanode-on-failure.policy=NEVER

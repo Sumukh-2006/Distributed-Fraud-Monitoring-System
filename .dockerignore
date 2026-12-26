@@ -1,6 +1,9 @@
 .git
 docs
-evidence
 data/v2
 **/__pycache__
 .superpowers
+evidence/*
+!evidence/v2_results
+/models
+.venv

@@ -18,6 +18,7 @@ def build_profiles(events: DataFrame, day: date) -> DataFrame:
     since = until - timedelta(days=LOOKBACK_DAYS)
     return (
         events.where(f"event_timestamp >= {sql_ts(since)} AND event_timestamp < {sql_ts(until)}")
+        .where(~F.col("transaction_id").startswith("SIM-"))  # a demo must not change what is normal
         .groupBy("source_account")
         .agg(
             F.count("*").alias("n"),
