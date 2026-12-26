@@ -74,3 +74,22 @@ def test_as_is_chunks_keep_every_row_in_order_and_are_short(df):
     assert [e["transaction_id"] for c in chunks for e in c] == list(part.transaction_id)
     assert all((when(c[-1]) - when(c[0])).total_seconds() < 20 for c in chunks)
     assert pd.Timestamp(chunks[0][0]["event_timestamp"]).tz_localize(None) == part.event_timestamp.iloc[0]
+
+
+def test_late_payments_are_held_back_and_none_is_lost():
+    from datetime import date
+
+    from generate_v2 import generate
+    from replay import chunks_as_is
+
+    df = generate(seed=3, start=date(2026, 11, 30), days=1, tps=0.05, accounts=300).head(1000)
+    normal = [e for c in chunks_as_is(df) for e in c]
+    held = [e for c in chunks_as_is(df, late_every=100, late_by=3600) for e in c]
+    assert sorted(e["transaction_id"] for e in held) == sorted(e["transaction_id"] for e in normal)
+    late = {normal[i]["transaction_id"] for i in range(99, 1000, 100)}
+    newest, behind = "", set()
+    for e in held:
+        if e["event_timestamp"] < newest:
+            behind.add(e["transaction_id"])
+        newest = max(newest, e["event_timestamp"])
+    assert behind and behind <= late
