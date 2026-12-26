@@ -49,6 +49,7 @@ def state(request, tmp_path, monkeypatch):
     monkeypatch.setenv("RECORDED_DIR", str(tmp_path / "none"))
     st.cache_data.clear()
     st.cache_resource.clear()
+    monkeypatch.setattr(feed, "LIVE_SITE", "http://127.0.0.1:9")  # nothing listens here
     kind = request.param
     if kind != "empty":
         publish(tmp_path / "x", now - timedelta(minutes=5 if kind == "delayed" else 0), rows=kind != "quiet")
@@ -97,6 +98,13 @@ def test_a_launch_starts_the_shared_countdown(state, monkeypatch):
     assert not at.exception
     assert all(b.disabled for b in render("live").button) and len(render("live").button) == 3
     assert [e["transaction_id"].startswith("SIM-takeover-") for e in sent] == [True]
+
+
+@pytest.mark.parametrize("state", ["recorded"], indirect=True)
+@pytest.mark.parametrize("on", [True, False])
+def test_the_saved_copy_links_to_the_live_site_only_while_it_is_on(state, on, monkeypatch):
+    monkeypatch.setattr(feed, "live_site_is_on", lambda: on)
+    assert len(render("live").get("link_button")) == int(on)
 
 
 def test_groups_join_flagged_accounts_and_mark_demos():
