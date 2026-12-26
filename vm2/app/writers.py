@@ -7,6 +7,7 @@ Provides idempotent write operations for micro-batches:
 """
 
 import logging
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from pyspark.sql import DataFrame, SparkSession
@@ -91,6 +92,20 @@ def initialize_rejects_table(spark: SparkSession, table: str):
     """)
 
 
+@contextmanager
+def batch_view(df: DataFrame, name: str):
+    """Names `df` for one statement, then forgets it.
+
+    Spark copies a session, with its views, whenever it caches a query. A view left behind therefore links each
+    batch's plan to the one before it, back to the first, and the driver runs out of memory.
+    """
+    df.createOrReplaceTempView(name)
+    try:
+        yield
+    finally:
+        df.sparkSession.catalog.dropTempView(name)
+
+
 def write_rejects(rejected: DataFrame, table: str):
     """Insert-only by Kafka position, so a retried batch records each broken message once.
 
@@ -98,12 +113,12 @@ def write_rejects(rejected: DataFrame, table: str):
     """
     if not rejected.limit(1).count():
         return
-    rejected.createOrReplaceTempView("batch_rejects")
-    rejected.sparkSession.sql(f"""
-        MERGE INTO {table} t USING batch_rejects s
-        ON t.topic = s.topic AND t.partition = s.partition AND t.offset = s.offset
-        WHEN NOT MATCHED THEN INSERT *
-    """)
+    with batch_view(rejected, "batch_rejects"):
+        rejected.sparkSession.sql(f"""
+            MERGE INTO {table} t USING batch_rejects s
+            ON t.topic = s.topic AND t.partition = s.partition AND t.offset = s.offset
+            WHEN NOT MATCHED THEN INSERT *
+        """)
 
 
 def write_micro_batch_to_iceberg(
@@ -125,24 +140,24 @@ def write_micro_batch_to_iceberg(
     reach = timedelta(seconds=WRITE_SECONDS)
     first, last = sql_ts(lo - reach), sql_ts(hi + reach)
 
-    decisions_df.createOrReplaceTempView("batch_decisions")
-    spark.sql(f"""
-        MERGE INTO {decisions_table} AS target
-        USING batch_decisions AS source
-        ON target.transaction_id = source.transaction_id
-           AND target.event_timestamp >= {first} AND target.event_timestamp <= {last}
-        WHEN MATCHED THEN UPDATE SET *
-        WHEN NOT MATCHED THEN INSERT *
-    """)
+    with batch_view(decisions_df, "batch_decisions"):
+        spark.sql(f"""
+            MERGE INTO {decisions_table} AS target
+            USING batch_decisions AS source
+            ON target.transaction_id = source.transaction_id
+               AND target.event_timestamp >= {first} AND target.event_timestamp <= {last}
+            WHEN MATCHED THEN UPDATE SET *
+            WHEN NOT MATCHED THEN INSERT *
+        """)
 
     if not alerts_df.limit(1).count():
         return
-    alerts_df.createOrReplaceTempView("batch_alerts")
-    spark.sql(f"""
-        MERGE INTO {alerts_table} AS target
-        USING batch_alerts AS source
-        ON target.alert_id = source.alert_id
-           AND target.window_start >= {first} AND target.window_start <= {last}
-        WHEN MATCHED THEN UPDATE SET *
-        WHEN NOT MATCHED THEN INSERT *
-    """)
+    with batch_view(alerts_df, "batch_alerts"):
+        spark.sql(f"""
+            MERGE INTO {alerts_table} AS target
+            USING batch_alerts AS source
+            ON target.alert_id = source.alert_id
+               AND target.window_start >= {first} AND target.window_start <= {last}
+            WHEN MATCHED THEN UPDATE SET *
+            WHEN NOT MATCHED THEN INSERT *
+        """)

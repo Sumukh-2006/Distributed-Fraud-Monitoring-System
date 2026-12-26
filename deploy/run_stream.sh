@@ -15,7 +15,7 @@ if [ ! -f /data/live.parquet ]; then
 fi
 
 SUBMIT=(spark-submit --master "$SPARK_MASTER_URL"
-  --driver-memory "${DRIVER_MEMORY:-1300m}" --executor-memory 1g
+  --driver-memory "${DRIVER_MEMORY:-2g}" --executor-memory 1g
   --conf spark.driver.host=stream --conf spark.driver.bindAddress=0.0.0.0
   # Do not idle up to 3 s per stage hoping for a data-local slot: batches are tiny and the network is fast.
   --conf spark.locality.wait=0s
@@ -26,6 +26,12 @@ SUBMIT=(spark-submit --master "$SPARK_MASTER_URL"
   # again. Each commit closes several tiny files, which cost seconds per batch. Start at 10 ms, with more retries.
   --conf spark.hadoop.dfs.client.block.write.locateFollowingBlock.initial.delay.ms=10
   --conf spark.hadoop.dfs.client.block.write.locateFollowingBlock.retries=12
+  # Headroom for the driver. Every small broadcast join reserves whole pages (8 MB by default) until Java cleans up,
+  # and the history shown in Spark's own web page lives in the same memory.
+  --conf spark.buffer.pageSize=1m --conf spark.cleaner.periodicGC.interval=5min
+  --conf spark.sql.ui.retainedExecutions=100 --conf spark.ui.retainedJobs=300 --conf spark.ui.retainedStages=300
+  # If a join ever stalls, give up after 2 minutes instead of 5. The batch is then replayed.
+  --conf spark.sql.broadcastTimeout=120
   --conf spark.executorEnv.PYTHONPATH="$PYTHONPATH"
   --conf spark.ui.showConsoleProgress=false)
 
