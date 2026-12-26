@@ -1,9 +1,9 @@
 rate,accounts,partitions,workers,payments,p50_s,p95_s,batch_p95_s,seconds_to_finish_after_last,keeps_up,commit
-50,grow with rate,4,2,8996,10.1,14.8,8.7,10.5,True,6938bf6
-200,grow with rate,4,2,35994,11.0,16.3,11.2,10.8,True,6938bf6
-500,grow with rate,4,2,89977,12.5,19.1,13.6,7.8,True,ddb4b34
-700,grow with rate,4,2,125968,13.7,22.3,16.8,25.8,False,ddb4b34
-500,grow with rate,1,2,89991,12.8,19.3,13.5,14.5,True,ddb4b34
-500,grow with rate,4,1,89985,11.2,17.6,12.7,17.5,True,ddb4b34
-200,same,4,2,35983,11.7,18.1,15.8,13.3,True,ddb4b34
+50,grow with rate,4,2,8996,10.1,14.8,8.7,10.5,True,320f9be
+200,grow with rate,4,2,35994,11.0,16.3,11.2,10.8,True,320f9be
+500,grow with rate,4,2,89977,12.5,19.1,13.6,7.8,True,6c5c670
+700,grow with rate,4,2,125968,13.7,22.3,16.8,25.8,False,6c5c670
+500,grow with rate,1,2,89991,12.8,19.3,13.5,14.5,True,6c5c670
+500,grow with rate,4,1,89985,11.2,17.6,12.7,17.5,True,6c5c670
+200,same,4,2,35983,11.7,18.1,15.8,13.3,True,6c5c670
 200,same,4,2,35989,74.8,264.8,264.4,248.7,False,before the fixes

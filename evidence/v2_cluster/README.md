@@ -32,6 +32,6 @@ reasons, graph snapshots and v1 rule results.
   dropped ones were no longer part of their history. The combined decision changed for 2 of them, and the v1 rule decision for 4.
 - Machine 1 was never switched off as a whole. It holds the only driver and Spark master, so it would have to come back first.
 - These small machines are slower than the live one, and batches held up to 1,900 payments. The speed test is [here](../v2_speed/README.md).
-- The code was commit `b5d30f3`, before the rules were made faster.
+- The code was commit `a168ff1`, before the rules were made faster.
 
 Repeat it with `deploy/cluster.sh create`, `deploy`, `all` and `destroy`. It costs about $0.30 an hour while the machines exist.
