@@ -46,6 +46,14 @@ class AppConfig:
         f"{os.getenv('ICEBERG_CATALOG_NAME', 'iceberg')}.default.account_risk_alerts_{os.getenv('RUN_ID', 'run1')}"
     )
 
+    rejects_table: str = os.getenv(
+        "REJECTS_TABLE",
+        f"{os.getenv('ICEBERG_CATALOG_NAME', 'iceberg')}.default.rejected_events_{os.getenv('RUN_ID', 'run1')}"
+    )
+
+    # A backlog is worked off in slices of this size; Kafka holds the rest
+    max_offsets_per_trigger: int = int(os.getenv("MAX_OFFSETS_PER_TRIGGER", "5000"))
+
     # Fraud window & watermarking semantics
     watermark_delay: str = "1 minute"
     window_duration_seconds: int = 120

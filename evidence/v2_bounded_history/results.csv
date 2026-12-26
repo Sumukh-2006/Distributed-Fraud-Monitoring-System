@@ -1,0 +1,7 @@
+approach,stored_payments,seconds_per_200_payment_batch
+v1 full reload,2000,5.09
+v1 full reload,8000,18.09
+v1 full reload,20000,31.89
+v2 bounded,2000,1.76
+v2 bounded,20000,1.53
+v2 bounded,200000,1.57
