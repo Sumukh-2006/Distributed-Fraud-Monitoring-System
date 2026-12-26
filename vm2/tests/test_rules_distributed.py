@@ -31,8 +31,8 @@ def test_batches_through_iceberg(spark, tx, name, make):  # noqa: F811
     initialize_iceberg_tables(spark, d, a)
     batches = [b for b in make(tx) if len(b)]
     for i, batch in enumerate(batches):
-        apply_rules_batch(spark, frame(spark, batch), i, d, a)
-    apply_rules_batch(spark, frame(spark, batches[-1]), len(batches), d, a)  # a retried batch changes nothing
+        apply_rules_batch(frame(spark, batch), i, d, a)
+    apply_rules_batch(frame(spark, batches[-1]), len(batches), d, a)  # a retried batch changes nothing
     assert spark.table(d).count() == 1990
     assert wrong(*collected(spark.table(d), spark.table(a))) == (0, 0, 0)
 

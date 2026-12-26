@@ -64,6 +64,8 @@ def build_spark_session() -> SparkSession:
             f"spark.sql.catalog.{config.iceberg_catalog_name}.warehouse",
             config.iceberg_warehouse
         )
+        # Always read the latest table version: maintenance and the stream use different sessions.
+        .config(f"spark.sql.catalog.{config.iceberg_catalog_name}.cache-enabled", "false")
         # Adaptive execution & time zones
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.streaming.forceDeleteTempCheckpointLocation", "true")
@@ -99,11 +101,11 @@ class Engine:
                 return
             # The v1 rules and the v2 scores write to different tables, so they run side by side.
             # Both are safe to repeat: if either fails, Spark replays the whole batch.
-            rules = self.pool.submit(apply_rules_batch, self.spark, batch, batch_id,
+            rules = self.pool.submit(apply_rules_batch, batch, batch_id,
                                      config.decisions_table, config.alerts_table)
             try:
                 if self.models:
-                    scored = score_batch(self.spark, batch, config.v2_tables, self.models, self.mode)
+                    scored = score_batch(batch, config.v2_tables, self.models, self.mode)
                     finished = utcnow()
                     if self.view:
                         rows = scored.toPandas()

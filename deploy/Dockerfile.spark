@@ -31,4 +31,5 @@ WORKDIR /work
 FROM base AS app
 COPY vm1 /work/vm1
 COPY vm2 /work/vm2
+COPY vm3/verifier/verify_parity.py /work/vm3/verifier/
 COPY deploy/run_stream.sh deploy/healthcheck.py /work/deploy/
