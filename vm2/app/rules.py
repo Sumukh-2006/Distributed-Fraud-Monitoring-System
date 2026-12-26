@@ -179,10 +179,13 @@ def evaluate_batch(
             })
 
     # Deduplicate R4 candidates: exactly 1 alert row per (account, window, rule)
-    # If multiple destinations exceed threshold in same window, retain highest observed_count
+    # If multiple destinations exceed threshold in same window, retain highest observed_count,
+    # then the lowest destination account so the result never depends on row order
     if r4_candidates:
         df_r4 = pd.DataFrame(r4_candidates)
-        df_r4 = df_r4.sort_values(by=["observed_count"], ascending=False).drop_duplicates(subset=["alert_id"])
+        df_r4 = df_r4.sort_values(
+            by=["observed_count", "destination_account"], ascending=[False, True]
+        ).drop_duplicates(subset=["alert_id"])
         alerts_list.extend(df_r4.to_dict(orient="records"))
 
     # Convert alerts to DataFrame
