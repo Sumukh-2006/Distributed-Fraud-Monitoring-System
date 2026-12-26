@@ -113,7 +113,7 @@ More: [put it online](docs/v2/HANDOVER.md), [questions and answers](docs/v2/INTE
 
 ## The first version
 
-Version 1 used the four rules only and ran on three laptops. Its [video](https://github.com/user-attachments/assets/3fb17a78-c043-4107-b4e5-d0fc084e87ad), [technical guide](docs/GUIDE.md) and [evidence](evidence/README.md) are still here, and its rules still run inside version 2.
+Version 1 used the four rules only and ran on three laptops. Its [video](https://github.com/user-attachments/assets/3fb17a78-c043-4107-b4e5-d0fc084e87ad), [technical guide](docs/GUIDE.md) and [evidence](evidence/README.md) are still here, and its rules still run inside version 2. Run through the version 2 stack, they still match the original answer key: all 1,990 decisions and all 129 alerts ([check](evidence/v2_rules_mode/README.md)).
 
 <details>
 <summary><b>The exact rules</b></summary>

@@ -121,6 +121,14 @@ trigger a window rule through the slow code. 9,000 payments went from 19.8 s to 
 with hand-made batches. In a real stream it looked for its data in the wrong Spark session and crashed, and after every restart it met
 the same message again. The lesson: test through the real entry point, not just the function.
 
+**The live site froze after 90 batches.** The short tests had all passed. The first long run found it: after 15 minutes the page stood
+still for 8 minutes, until a join timed out and the job restarted. The log said the driver could not reserve memory. More memory only
+delayed it, so I took a heap dump. After 65 batches it held 139 Spark sessions and 136 cached plans, and following one of them showed a chain:
+each batch's plan pointed to the one before. Every batch registered a temporary view and never dropped it, and Spark copies the views into
+each session it makes for a cached query. Python objects that refer to each other in circles kept more alive. I drop the views, collect
+the circles after each batch, and a test fails without either. After 299 batches the driver held 4 sessions. The lesson: a job that runs
+for ever needs a test that runs for hours.
+
 ## Questions to ask yourself before the interview
 
 - Can I draw the path of one payment, naming what is stored at each step?
