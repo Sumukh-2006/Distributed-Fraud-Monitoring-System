@@ -15,7 +15,7 @@ Window Interval Semantics:
 
 from datetime import datetime, timedelta, timezone
 import json
-from typing import Dict, List, Optional, Set, Tuple
+from typing import List, Optional, Tuple
 import pandas as pd
 
 
@@ -102,8 +102,6 @@ def evaluate_batch(
 
     for (acc, w_start, w_end), group in df_win.groupby(["source_account", "w_start", "w_end"]):
         sorted_group = group.sort_values(by=["ts", "transaction_id"])
-        w_start_str = w_start.strftime("%Y-%m-%d %H:%M:%S")
-        w_end_str = w_end.strftime("%Y-%m-%d %H:%M:%S")
         w_compact = w_start.strftime("%Y%m%d%H%M%S")
 
         # R2: >= 5 payments from one account
