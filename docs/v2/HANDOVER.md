@@ -22,6 +22,17 @@ Nobody shares a login: each person signs in to their own account on their own co
 7. Look at it: `deploy/azure.sh status`. On the site, the Live page should say "Live" and count payments.
 8. The previous owner runs `deploy/azure.sh destroy`, so their account stops paying.
 
+## Publish a new version
+
+The machine fetches and builds the version named in `/etc/fraud.env` (normally `main`) every time it starts. After merging to `main`, start it
+again, or update it while it runs:
+
+```bash
+deploy/azure.sh ssh "sudo systemctl restart fraud"
+```
+
+It is deliberately not automatic: a cloud login stored in GitHub would be one more secret to protect, for a machine that is usually off.
+
 ## Costs
 
 | State | Cost |
