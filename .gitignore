@@ -34,3 +34,7 @@ warehouse/
 # Local evidence staging and Spark scratch
 evidence_tmp/
 spark-warehouse/
+
+# Generated datasets and trained models
+data/v2/
+/models/

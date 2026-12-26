@@ -1,0 +1,8 @@
+# docker compose -f deploy/compose.train.yml run --rm train python -m training.train
+name: fraud-train
+services:
+  train:
+    image: fraud-spark:dev
+    volumes: ["..:/work"]
+    environment: {PYTHONDONTWRITEBYTECODE: "1", GIT_SHA: "${GIT_SHA:-dev}"}
+    mem_limit: 9g
