@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from generate_v2 import V1_COLUMNS, generate
-from replay import SPAN, chunks_as_is, next_events
+from replay import SPAN, chunks_as_is, next_events, rate_payment
 
 START = date(2026, 11, 30)
 
@@ -93,3 +93,12 @@ def test_late_payments_are_held_back_and_none_is_lost():
             behind.add(e["transaction_id"])
         newest = max(newest, e["event_timestamp"])
     assert behind and behind <= late
+
+
+def test_a_faster_rate_can_mean_more_customers_not_busier_ones():
+    rows = [{"source_account": 1, "destination_account": 2, "amount": 5.0}, {"source_account": 3, "destination_account": 1, "amount": 6.0}]
+    sent = [rate_payment(rows, i, 3) for i in range(6)]
+    assert len({r["source_account"] for r in sent}) == 6  # nobody pays twice
+    assert [r["amount"] for r in sent] == [5, 5, 5, 6, 6, 6]
+    assert all(r["source_account"] // 1_000_000 == r["destination_account"] // 1_000_000 for r in sent)
+    assert [rate_payment(rows, i, 1) for i in range(3)] == [rows[0], rows[1], rows[0]]
