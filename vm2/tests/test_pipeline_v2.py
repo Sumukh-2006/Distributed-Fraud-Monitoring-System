@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -181,3 +182,42 @@ def test_a_reader_never_sees_half_a_snapshot(tmp_path):
     reader.join()
     assert not problems and len(seen) > 3
     assert len([d for d in os.listdir(tmp_path) if d.startswith("v-")]) <= 5
+
+
+def test_a_finished_batch_leaves_nothing_behind(spark, pdf, day3, monkeypatch):
+    """PySpark objects refer to each other in circles. Until Python collects them, each keeps a whole query alive
+    inside Spark, with its broadcast tables. So did temporary views. The live driver ran out of memory in 90 batches."""
+    import gc
+    from concurrent.futures import ThreadPoolExecutor
+
+    from py4j.java_gateway import JavaObject
+
+    from app import stream_job
+    from app.writers import initialize_iceberg_tables, initialize_rejects_table, write_rejects
+
+    d, a, r = "iceberg.default.dec_left", "iceberg.default.al_left", "iceberg.default.rej_left"
+    initialize_rejects_table(spark, r)
+    initialize_iceberg_tables(spark, d, a)
+    monkeypatch.setattr(stream_job, "config", replace(stream_job.config, decisions_table=d, alerts_table=a))
+    engine = stream_job.Engine.__new__(stream_job.Engine)
+    engine.spark, engine.models, engine.view, engine.busy_since = spark, None, None, None
+    engine.pool = ThreadPoolExecutor(1)
+
+    def held():
+        return sum(isinstance(o, JavaObject) for o in gc.get_objects())
+
+    engine.process(as_kafka(spark, day3.iloc[:20]), 0)
+    gc.collect()
+    before = held()
+    gc.disable()  # what a quiet system looks like: Python sees no reason to collect
+    try:
+        for i in range(1, 4):
+            engine.process(as_kafka(spark, day3.iloc[20 * i:20 * i + 20]), i)
+        assert held() - before < 60
+    finally:
+        gc.enable()
+    # A view left behind is copied into every later session, and links each batch's plan to the one before it.
+    write_rejects(spark.sql("select 't' topic, 0 partition, 1L offset, timestamp'2026-01-01' kafka_ts, 'r' reason,"
+                            " 'v' raw_value"), r)
+    assert spark.table(r).count() == 1
+    assert [t.name for t in spark.catalog.listTables() if t.isTemporary and t.name.startswith("batch_")] == []
