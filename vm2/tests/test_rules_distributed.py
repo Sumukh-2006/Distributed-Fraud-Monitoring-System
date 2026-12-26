@@ -47,3 +47,51 @@ def test_r4_tie_is_settled_by_destination():
         r4 = alerts[alerts.rule_id == "R4"]
         tied = r4[r4.window_start == at - pd.Timedelta(seconds=60)]
         assert list(tied.destination_account) == [5]
+
+
+def busy_payments(seed, rows=1500):
+    """Few accounts in a short time, so every rule fires and many windows sit right at a limit."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    return pd.DataFrame({
+        "transaction_id": [f"F{seed}-{i}" for i in range(rows)],
+        "source_account": rng.integers(1, 130, rows), "destination_account": rng.integers(1, 5, rows),
+        "event_timestamp": pd.Timestamp("2026-10-27 12:00:00") + pd.to_timedelta(rng.integers(0, 1500, rows), unit="s"),
+        "amount": rng.choice([100.0, 49999.99, 50000.0, 200000.0, 300000.0, 300000.01], rows),
+        "currency": rng.choice(["INR", " inr", "USD"], rows, p=[.6, .2, .2]),
+    })
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_the_shortcut_gives_exactly_the_engines_answer(seed):
+    from app.rules_distributed import evaluate_quickly
+
+    df, at = busy_payments(seed), pd.Timestamp("2026-10-27 13:00:00")
+    want, got = evaluate_batch(df, evaluated_at=at), evaluate_quickly(df, at)
+    assert set(want[1].rule_id) == {"R2", "R3", "R4"} and want[0].decision.nunique() == 3
+    for w, g, key in zip(want, got, ("transaction_id", "alert_id")):
+        w, g = (x.sort_values(key).reset_index(drop=True) for x in (w, g))
+        pd.testing.assert_frame_equal(g[w.columns], w, check_dtype=False)
+
+
+def test_results_stay_fixed_while_the_table_they_came_from_changes(spark, tx):  # noqa: F811
+    """Spark rebuilds a cached result when a table behind it changes, which ran the rules twice per batch."""
+    columns = "transaction_id source_account destination_account event_timestamp amount currency".split()
+    first, second = tx[columns].iloc[:50], tx[columns].iloc[50:100]
+    frame(spark, first).writeTo("iceberg.default.rules_source").createOrReplace()
+    result = evaluate_distributed(spark.table("iceberg.default.rules_source"), 2)
+    assert result.decisions.count() == 50
+    frame(spark, second).writeTo("iceberg.default.rules_source").append()
+    assert result.decisions.count() == 50
+    result.cached.unpersist()
+
+
+def test_old_table_versions_do_not_pile_up(spark, tx):  # noqa: F811
+    """Each commit writes a file listing every version. Kept forever, they fill the disk within days."""
+    d, a = "iceberg.default.dec_versions", "iceberg.default.al_versions"
+    initialize_iceberg_tables(spark, d, a)
+    for table in (d, a):
+        properties = {r["key"]: r["value"] for r in spark.sql(f"SHOW TBLPROPERTIES {table}").collect()}
+        assert properties["write.metadata.delete-after-commit.enabled"] == "true"
+        assert int(properties["write.metadata.previous-versions-max"]) <= 20

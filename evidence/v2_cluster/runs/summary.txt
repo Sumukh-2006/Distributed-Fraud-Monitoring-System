@@ -1,0 +1,6 @@
+clean broke=2026-12-26T10:55:04Z result=SAME
+executor broke=2026-12-26T10:59:06Z result=SAME
+master_driver broke=2026-12-26T11:03:11Z result=SAME
+machine broke=2026-12-26T11:09:41Z result=SAME
+late_ok broke=2026-12-26T11:17:42Z result=SAME
+late_dropped broke=2026-12-26T11:22:02Z result=DIFFERENT

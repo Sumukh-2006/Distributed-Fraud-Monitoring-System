@@ -1,5 +1,6 @@
 """Shared look: one colour and one shape per decision, and the charts."""
 import math
+from datetime import datetime, timezone
 
 import plotly.graph_objects as go
 import streamlit as st
@@ -34,17 +35,35 @@ def ago(seconds: float) -> str:
     return f"{seconds:.0f} seconds" if seconds < 120 else f"{seconds / 60:.0f} minutes"
 
 
+def passed_on(f) -> str:
+    """Share of received money sent on. The stored value stops at 2, and is also 2 while nothing has been sent."""
+    if not f["src_in_deg"]:
+        return "Received none"
+    if not f["src_out_deg"]:
+        return "None yet"
+    return "200% or more" if f["src_pass_through"] >= 2 else f"{f['src_pass_through']:.0%}"
+
+
 def header(feed, title: str, about: str):
     st.title(title)
     st.markdown(about)
     if feed.kind == "live":
         st.success(f"Live. Updated {ago(feed.age)} ago.", icon=":material/sensors:")
+        last = feed.status.get("last_payment")
+        quiet = (datetime.now(timezone.utc).replace(tzinfo=None) - datetime.fromisoformat(last)).total_seconds() if last else 0
+        if quiet > 120:
+            st.warning(f"No new payments for {ago(quiet)}. The scoring job is running, but nothing is reaching it.",
+                       icon=":material/hourglass_empty:")
     elif feed.kind == "delayed":
         st.warning(f"Data is delayed. The last update was {ago(feed.age)} ago.", icon=":material/schedule:")
     elif feed.kind == "recorded":
         when = feed.now.strftime("%d %B %Y")
-        st.info(f"Recorded run from {when}. The live system is off, so nothing here is changing.",
+        st.info(f"Recorded run from {when}. This is a saved copy, so nothing here is changing.",
                 icon=":material/history:")
+        import feed as source
+
+        if source.live_site_is_on():
+            st.link_button("The live system is on. Open it", source.LIVE_SITE, icon=":material/sensors:", type="primary")
     else:
         st.info("No payments yet. Start the live system, and this page fills in within a minute.",
                 icon=":material/hourglass_empty:")

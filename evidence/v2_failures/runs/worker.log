@@ -1,0 +1,12 @@
+2026-12-26 10:00:55,325 [INFO] FraudMonitoringJob: [Batch 1] 518 payments in 6.5 s
+2026-12-26 10:01:03,839 [INFO] FraudMonitoringJob: [Batch 2] 309 payments in 8.4 s
+2026-12-26 10:01:10,415 [INFO] FraudMonitoringJob: [Batch 3] 407 payments in 6.5 s
+2026-12-26 10:01:15,861 [INFO] FraudMonitoringJob: [Batch 4] 310 payments in 5.4 s
+2026-12-26 10:01:24,929 [INFO] FraudMonitoringJob: [Batch 5] 450 payments in 4.8 s
+2026-12-26 10:01:36,846 [INFO] FraudMonitoringJob: [Batch 6] 484 payments in 6.7 s
+2026-12-26 10:01:45,174 [INFO] FraudMonitoringJob: [Batch 7] 480 payments in 5.1 s
+2026-12-26 10:01:55,421 [INFO] FraudMonitoringJob: [Batch 8] 479 payments in 5.3 s
+2026-12-26 10:02:07,859 [INFO] FraudMonitoringJob: [Batch 9] 482 payments in 7.7 s
+2026-12-26 10:02:15,982 [INFO] FraudMonitoringJob: [Batch 10] 466 payments in 5.9 s
+2026-12-26 10:02:25,203 [INFO] FraudMonitoringJob: [Batch 11] 489 payments in 5.1 s
+2026-12-26 10:02:35,026 [INFO] FraudMonitoringJob: [Batch 12] 85 payments in 4.9 s

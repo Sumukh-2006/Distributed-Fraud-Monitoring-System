@@ -95,9 +95,9 @@ An `__init__.py` file participates in importing a Python package.
 
 | Person | Address | Processes and responsibilities |
 |---|---|---|
-| Saatwik | 172.23.211.163 | Kafka broker and producer |
-| Shashank | 172.23.124.232 | Spark master and application driver |
-| Sumukh | 172.23.138.248 | HDFS, Iceberg warehouse, two Spark workers, executors, verifier, Thrift and Streamlit |
+| Saatwik | <vm1-ip> | Kafka broker and producer |
+| Shashank | <vm2-ip> | Spark master and application driver |
+| Sumukh | <vm3-ip> | HDFS, Iceberg warehouse, two Spark workers, executors, verifier, Thrift and Streamlit |
 
 VM1–VM4 are logical role labels. Sumukh now handles both VM3 and VM4. Your
 role called VM2 runs on your laptop; the label does not itself imply a separate
@@ -281,7 +281,7 @@ iceberg.default.transaction_decisions_run6
   └── configured Spark catalog name
 
 Configured warehouse:
-hdfs://172.23.138.248:9000/warehouse
+hdfs://<vm3-ip>:9000/warehouse
 
 Typical table paths in that warehouse:
 /warehouse/default/transaction_decisions_run6/
@@ -315,7 +315,7 @@ output across every retry.
 ## 10 Checkpoints and recovery
 
 ```text
-hdfs://172.23.138.248:9000/checkpoints/run6/
+hdfs://<vm3-ip>:9000/checkpoints/run6/
 ├── metadata     Streaming query identity
 ├── offsets/     Input offset ranges selected for batches
 ├── commits/     Completed-batch records
@@ -381,7 +381,7 @@ spark.driver.memory 1g
 spark.executor.memory 512m
 ```
 
-Your submission explicitly selects `spark://172.23.124.232:7077`, overriding
+Your submission explicitly selects `spark://<vm2-ip>:7077`, overriding
 the local-master default. Launching Spark another way without that override
 can accidentally run everything locally. Captured text logs are different
 from Spark event logs; event logging is disabled in these defaults.
@@ -470,7 +470,7 @@ simulation does not reproduce Kafka delivery, the Spark watermark, Iceberg
 commits or checkpoint recovery.
 
 The last saved `run6` log inspected for this guide ends on 12 November at
-13:57:40 IST with `No Route to Host` to `172.23.138.248:9000`. It is a historical
+13:57:40 IST with `No Route to Host` to `<vm3-ip>:9000`. It is a historical
 failure record, not evidence the app is still running now. This explanation
 does not restart the job or change the team's services.
 
@@ -648,17 +648,17 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
 
 ```text
   1 | RUN_ID=run6
-  2 | KAFKA_BOOTSTRAP_SERVERS=172.23.211.163:9092
+  2 | KAFKA_BOOTSTRAP_SERVERS=<vm1-ip>:9092
   3 | KAFKA_TOPIC=transactions-run6
 ```
 
 **Lines 4–7.** Choose your Spark master, Sumukh HDFS, its warehouse, and the network address executors use to reach your driver. hdfs://, spark:// and a plain host:port identify different endpoints/protocols.
 
 ```text
-  4 | SPARK_MASTER_URL=spark://172.23.124.232:7077
-  5 | HDFS_NAMENODE=hdfs://172.23.138.248:9000
-  6 | ICEBERG_WAREHOUSE=hdfs://172.23.138.248:9000/warehouse
-  7 | SPARK_DRIVER_HOST=172.23.124.232
+  4 | SPARK_MASTER_URL=spark://<vm2-ip>:7077
+  5 | HDFS_NAMENODE=hdfs://<vm3-ip>:9000
+  6 | ICEBERG_WAREHOUSE=hdfs://<vm3-ip>:9000/warehouse
+  7 | SPARK_DRIVER_HOST=<vm2-ip>
 ```
 
 **Lines 8–10.** 512m is an executor memory setting; the global Spark defaults also specify 512m. The quoted trigger contains a space, so quotes keep it a single shell value. USE_PACKAGES=0 skips dependency resolution in this launcher and assumes required JARs are already installed.
@@ -709,7 +709,7 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
  12 | RUN_ID=run1
  13 | 
  14 | # VM1 (Kafka Broker & Transaction Producer)
- 15 | # Assigned ZeroTier IP: 172.23.211.163
+ 15 | # Assigned ZeroTier IP: <vm1-ip>
  16 | KAFKA_BOOTSTRAP_SERVERS=<VM1_IP>:9092
  17 | KAFKA_TOPIC=transactions-run1
  18 | KAFKA_STARTING_OFFSETS=earliest
@@ -720,7 +720,7 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
 ```text
  19 | 
  20 | # VM2 (Spark Master & Driver)
- 21 | # Assigned ZeroTier IP: 172.23.124.232
+ 21 | # Assigned ZeroTier IP: <vm2-ip>
  22 | SPARK_MASTER_URL=spark://<VM2_IP>:7077
  23 | SPARK_APP_NAME=FraudDetectionEngine-run1
 ```
@@ -731,7 +731,7 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
  24 | 
  25 | # Combined VM3 and VM4 on Sumukh's machine: HDFS, Iceberg, verifier,
  26 | # two Spark worker processes, Thrift Server and Streamlit dashboard.
- 27 | # Assigned ZeroTier IP: 172.23.138.248
+ 27 | # Assigned ZeroTier IP: <vm3-ip>
  28 | HDFS_NAMENODE=hdfs://<VM3_IP>:9000
  29 | ICEBERG_CATALOG_NAME=iceberg
  30 | ICEBERG_WAREHOUSE=hdfs://<VM3_IP>:9000/warehouse
@@ -799,7 +799,7 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
 
 ```text
  17 | ZT_IP=$(ip -4 addr show ztr2qxeeov 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' || true)
- 18 | DRIVER_HOST=${SPARK_DRIVER_HOST:-${ZT_IP:-172.23.124.232}}
+ 18 | DRIVER_HOST=${SPARK_DRIVER_HOST:-${ZT_IP:-<vm2-ip>}}
 ```
 
 **Lines 19–20.** Select the master URL and default run ID. A variable assignment here is distinct from starting the master daemon.
@@ -835,7 +835,7 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
 ```text
  32 |     export RUN_ID="$1"
  33 |     export KAFKA_TOPIC="transactions-${RUN_ID}"
- 34 |     export CHECKPOINT_LOCATION="${HDFS_NAMENODE:-hdfs://172.23.138.248:9000}/checkpoints/${RUN_ID}"
+ 34 |     export CHECKPOINT_LOCATION="${HDFS_NAMENODE:-hdfs://<vm3-ip>:9000}/checkpoints/${RUN_ID}"
  35 |     export DECISIONS_TABLE="${ICEBERG_CATALOG_NAME:-iceberg}.default.transaction_decisions_${RUN_ID}"
  36 |     export ALERTS_TABLE="${ICEBERG_CATALOG_NAME:-iceberg}.default.account_risk_alerts_${RUN_ID}"
  37 | fi
@@ -936,7 +936,7 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
  77 |     --conf "spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions" \
  78 |     --conf "spark.sql.catalog.iceberg=org.apache.iceberg.spark.SparkCatalog" \
  79 |     --conf "spark.sql.catalog.iceberg.type=hadoop" \
- 80 |     --conf "spark.sql.catalog.iceberg.warehouse=${ICEBERG_WAREHOUSE:-hdfs://172.23.138.248:9000/warehouse}" \
+ 80 |     --conf "spark.sql.catalog.iceberg.warehouse=${ICEBERG_WAREHOUSE:-hdfs://<vm3-ip>:9000/warehouse}" \
 ```
 
 **Lines 81–83.** Use UTC for Spark SQL timestamps and select app/stream_job.py as the Python entrypoint. The final filename tells spark-submit what application to execute.
@@ -2192,7 +2192,7 @@ Source: `/media/shashank/Data1/PDocuments/sem 5/BD/Project fraund detection/repo
 ```text
   5 | SPARK_HOME=${SPARK_HOME:-/home/shashank/opt/spark}
   6 | ZT_IP=$(ip -4 addr show ztr2qxeeov 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' || true)
-  7 | DEFAULT_HOST=${ZT_IP:-172.23.124.232}
+  7 | DEFAULT_HOST=${ZT_IP:-<vm2-ip>}
   8 | MASTER_HOST=${1:-${SPARK_MASTER_HOST:-${DEFAULT_HOST}}}
 ```
 

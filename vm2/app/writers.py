@@ -15,6 +15,8 @@ from app.history import WRITE_SECONDS, sql_ts
 
 
 logger = logging.getLogger("FraudDetectionWriter")
+# Each commit writes a file that lists every kept version. Without a limit these files fill the disk in days.
+FEW_VERSIONS = """('write.metadata.delete-after-commit.enabled'='true', 'write.metadata.previous-versions-max'='20')"""
 
 
 def initialize_iceberg_tables(spark: SparkSession, decisions_table: str, alerts_table: str):
@@ -76,6 +78,8 @@ def initialize_iceberg_tables(spark: SparkSession, decisions_table: str, alerts_
         USING iceberg
         PARTITIONED BY (rule_id)
     """)
+    for table in (decisions_table, alerts_table):
+        spark.sql(f"ALTER TABLE {table} SET TBLPROPERTIES {FEW_VERSIONS}")  # also fixes tables made before this
     logger.info("Iceberg tables verified/initialized successfully.")
 
 
@@ -83,16 +87,19 @@ def initialize_rejects_table(spark: SparkSession, table: str):
     spark.sql(f"""
         CREATE TABLE IF NOT EXISTS {table} (
             topic STRING, partition INT, offset BIGINT, kafka_ts TIMESTAMP, reason STRING, raw_value STRING
-        ) USING iceberg PARTITIONED BY (days(kafka_ts))
+        ) USING iceberg PARTITIONED BY (days(kafka_ts)) TBLPROPERTIES {FEW_VERSIONS}
     """)
 
 
-def write_rejects(spark: SparkSession, rejected: DataFrame, table: str):
-    """Insert-only by Kafka position, so a retried batch records each broken message once."""
+def write_rejects(rejected: DataFrame, table: str):
+    """Insert-only by Kafka position, so a retried batch records each broken message once.
+
+    The view exists only in the batch's own session, so the MERGE must run there too.
+    """
     if not rejected.limit(1).count():
         return
     rejected.createOrReplaceTempView("batch_rejects")
-    spark.sql(f"""
+    rejected.sparkSession.sql(f"""
         MERGE INTO {table} t USING batch_rejects s
         ON t.topic = s.topic AND t.partition = s.partition AND t.offset = s.offset
         WHEN NOT MATCHED THEN INSERT *

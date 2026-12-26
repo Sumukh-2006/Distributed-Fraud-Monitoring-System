@@ -11,14 +11,17 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -f .env ] || { echo "Copy deploy/.env.example to deploy/.env and fill it in."; exit 1; }
 source .env
-GROUP=fraud-v2 VM=fraud-live KEY=$HOME/.ssh/fraud_v2 SITE=$DUCKDNS_NAME.duckdns.org
+GROUP=fraud-v2 VM=fraud-live KEY=$HOME/.ssh/fraud_v2
+# The free Azure name works on its own. DuckDNS is for keeping one address across different accounts.
+if [ "${USE_DUCKDNS:-no}" = yes ]; then SITE=$SITE_NAME.duckdns.org; else SITE=$SITE_NAME.$AZURE_REGION.cloudapp.azure.com; fi
 vm() { az vm "$1" -g "$GROUP" -n "$VM" "${@:2}"; }
 
 point_dns() {
+  [ "${USE_DUCKDNS:-no}" = yes ] || return 0
   local ip; ip=$(vm show -d --query publicIps -o tsv)
   # The token goes in through stdin, so it never appears in the process list.
   local token; token=$(grep '^DUCKDNS_TOKEN=' "$SECRETS_FILE" | cut -d= -f2-)
-  local reply; reply=$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=%s"\n' "$DUCKDNS_NAME" "$token" "$ip" | curl -sS -K -)
+  local reply; reply=$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=%s"\n' "$SITE_NAME" "$token" "$ip" | curl -sS -K -)
   [ "$reply" = OK ] || { echo "DuckDNS refused the update"; exit 1; }
   echo "$SITE now points to the machine"
 }
@@ -49,10 +52,8 @@ case "${1:-}" in
     init=$(mktemp); trap 'rm -f "$init"' EXIT
     sed -e "s#__SITE__#$SITE#; s#__REPO__#$REPO#; s#__VERSION__#$VERSION#g" cloud-init.yaml > "$init"
     vm create --image Ubuntu2404 --size "$AZURE_SIZE" --os-disk-size-gb 64 --storage-sku StandardSSD_LRS \
-      --admin-username azureuser --ssh-key-values "$KEY.pub" --nsg "$VM-nsg" --public-ip-sku Standard \
+      --admin-username azureuser --ssh-key-values "$KEY.pub" --nsg "$VM-nsg" --public-ip-sku Standard --public-ip-address-dns-name "$SITE_NAME" \
       --custom-data "$init" -o none
-    # A safety net: off every night at 23:30 IST, so a forgotten machine cannot use up the credit.
-    vm auto-shutdown --time 1800 -o none || echo "WARNING: nightly switch-off is not set"
     point_dns; wait_site ;;
   start)   vm start -o none; allow_me; point_dns; wait_site ;;
   stop)    vm deallocate -o none; echo "Off. The disk costs about \$5 a month; use destroy for long breaks." ;;

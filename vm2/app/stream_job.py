@@ -81,6 +81,7 @@ class Engine:
         self.models = Models.load(config.model_path) if needs_models(self.mode) else None
         self.view, self.lock = None, threading.Lock()
         self.busy_since, self.last_payment = None, None
+        self.late, self.counted = 0, {}
         self.rejected = spark.table(config.rejects_table).count()
         self.last_maintenance = utcnow()
         self.pool = ThreadPoolExecutor(1, thread_name_prefix="rules")
@@ -126,8 +127,8 @@ class Engine:
             self.busy_since = None
 
     def process_rejects(self, batch_df, batch_id: int):
-        write_rejects(self.spark, batch_df, config.rejects_table)
-        self.rejected = self.spark.table(config.rejects_table).count()
+        write_rejects(batch_df, config.rejects_table)
+        self.rejected = batch_df.sparkSession.table(config.rejects_table).count()
 
     def _maintain(self):
         if self.models and utcnow() - self.last_maintenance > timedelta(minutes=config.maintenance_minutes):
@@ -146,11 +147,13 @@ class Engine:
         return self.spark.sparkContext._jsc.sc().getExecutorMemoryStatus().size() - 1
 
     def _late_dropped(self) -> int:
-        dropped = 0
+        """A running total. Spark remembers only the last 100 progress reports, so each is counted once, as it comes."""
         for query in self.spark.streams.active:
             for progress in query.recentProgress:
-                dropped += sum(op.get("numRowsDroppedByWatermark", 0) for op in progress.get("stateOperators", []))
-        return dropped
+                if progress["timestamp"] > self.counted.get(query.name, ""):
+                    self.counted[query.name] = progress["timestamp"]
+                    self.late += sum(op.get("numRowsDroppedByWatermark", 0) for op in progress.get("stateOperators", []))
+        return self.late
 
     def _heartbeat(self):
         """Keeps the page fresh when no payments arrive. A stuck batch stops it, so the page turns stale."""
@@ -193,6 +196,7 @@ def main():
         .option("subscribe", config.kafka_topic)
         .option("startingOffsets", config.kafka_starting_offsets)
         .option("maxOffsetsPerTrigger", config.max_offsets_per_trigger)
+        .option("failOnDataLoss", str(config.fail_on_data_loss).lower())
         .load()
     )
 

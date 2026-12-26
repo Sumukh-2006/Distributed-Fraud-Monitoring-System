@@ -40,3 +40,7 @@ data/v2/
 /models/
 .playwright-mcp/
 deploy/.env
+evidence/**/*.parquet
+
+# Small batch logs behind the published pauses
+!evidence/*/runs/*.log

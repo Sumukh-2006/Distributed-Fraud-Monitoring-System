@@ -6,12 +6,12 @@
 #   deploy/chaos.sh worker|driver|master|broker|datanode|namenode|duplicates
 #   deploy/chaos.sh all                everything, one after the other
 #   deploy/chaos.sh down               stop the lab and delete its data
-set -euo pipefail
+set -euo pipefail  # so never `| grep -q`: it quits early and the writer then counts as failed
 cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME=fraudlab
 export BROKERS=kafka1:9092,kafka2:9092,kafka3:9092 KAFKA_VOTERS=1@kafka1:9093,2@kafka2:9093,3@kafka3:9093
-export REPLICAS=3 MIN_IN_SYNC=2 HDFS_REPLICATION=2 BOOTSTRAP=as-is BOOTSTRAP_UNTIL=2026-12-12T12:00:00
+export REPLICAS=3 MIN_IN_SYNC=2 HDFS_REPLICATION=2 BOOTSTRAP=as-is FAIL_ON_DATA_LOSS=true BOOTSTRAP_UNTIL=2026-12-12T12:00:00
 PAYMENTS=${PAYMENTS:-5000} RATE=${RATE:-50}
 OUT=evidence/v2_failures; mkdir -p "$OUT/runs"
 dc() { docker compose -f deploy/compose.yml -f deploy/compose.lab.yml --progress quiet "$@"; }
@@ -20,12 +20,12 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 up() {
   dc up -d kafka1 kafka2 kafka3 namenode datanode1 datanode2 spark-master worker1 worker2
-  until dc exec -T namenode hdfs dfsadmin -report 2>/dev/null | grep -q 'Live datanodes (2)'; do sleep 3; done
+  until dc exec -T namenode hdfs dfsadmin -report 2>/dev/null | grep 'Live datanodes (2)' >/dev/null; do sleep 3; done
   echo "lab is up"
 }
 
 wait_log() { # container, pattern, seconds
-  for _ in $(seq "$3"); do docker logs --since "$BEGAN" "$1" 2>&1 | grep -qE "$2" && return 0; sleep 1; done
+  for _ in $(seq "$3"); do docker logs --since "$BEGAN" "$1" 2>&1 | grep -E "$2" >/dev/null && return 0; sleep 1; done
   echo "gave up waiting for '$2' in $1" >&2; return 1
 }
 

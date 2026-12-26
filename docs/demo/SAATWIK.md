@@ -1,6 +1,6 @@
 # Saatwik demo sheet
 
-Your machine is `172.23.211.163`. You run Kafka and send payments.
+Your machine is `<vm1-ip>`. You run Kafka and send payments.
 Run these on your machine, from your repository checkout, with your existing
 Python environment active. The next fresh baseline is `run6`.
 
@@ -15,7 +15,7 @@ installation and configuration from the existing setup; do not format storage.
 
 ```bash
 source ~/fraud/configs/cluster.env
-export KAFKA_BOOTSTRAP=172.23.211.163:9092
+export KAFKA_BOOTSTRAP=<vm1-ip>:9092
 export RUN_ID=run6
 export KAFKA_TOPIC=transactions-run6
 "$KAFKA_HOME/bin/kafka-topics.sh" --bootstrap-server "$KAFKA_BOOTSTRAP" \
@@ -31,7 +31,7 @@ From the repository root:
 
 ```bash
 python3 vm1/producer.py --mode baseline \
-  --bootstrap 172.23.211.163:9092 --topic transactions-run6 --run-id run6 \
+  --bootstrap <vm1-ip>:9092 --topic transactions-run6 --run-id run6 \
   --input data/transactions.csv --log-dir "$HOME/fraud/logs"
 ```
 

@@ -22,6 +22,10 @@ SUBMIT=(spark-submit --master "$SPARK_MASTER_URL"
   --conf spark.sql.shuffle.partitions=4 --conf spark.default.parallelism=4
   --conf "spark.hadoop.dfs.replication=${HDFS_REPLICATION:-1}"
   --conf spark.hadoop.dfs.client.block.write.replace-datanode-on-failure.policy=NEVER
+  # Closing an HDFS file asks the NameNode whether the data has arrived, and by default sleeps 400 ms before asking
+  # again. Each commit closes several tiny files, which cost seconds per batch. Start at 10 ms, with more retries.
+  --conf spark.hadoop.dfs.client.block.write.locateFollowingBlock.initial.delay.ms=10
+  --conf spark.hadoop.dfs.client.block.write.locateFollowingBlock.retries=12
   --conf spark.executorEnv.PYTHONPATH="$PYTHONPATH"
   --conf spark.ui.showConsoleProgress=false)
 

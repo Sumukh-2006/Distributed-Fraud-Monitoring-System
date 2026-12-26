@@ -4,7 +4,7 @@ set -e
 
 SPARK_HOME=${SPARK_HOME:-/home/shashank/opt/spark}
 ZT_IP=$(ip -4 addr show ztr2qxeeov 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' || true)
-DEFAULT_HOST=${ZT_IP:-172.23.124.232}
+DEFAULT_HOST=${ZT_IP:-$(hostname -I | awk '{print $1}')}
 MASTER_HOST=${1:-${SPARK_MASTER_HOST:-${DEFAULT_HOST}}}
 MASTER_PORT=7077
 WEBUI_PORT=8080

@@ -1,7 +1,7 @@
 import streamlit as st
 
 import feed as source
-from look import DECISIONS, badge, header, rupees, score_bars, show
+from look import DECISIONS, badge, header, passed_on, rupees, score_bars, show
 
 feed = source.load()
 header(feed, "Why was this payment stopped?", "Pick a payment to see what each detector thought and what tipped the decision.")
@@ -37,7 +37,7 @@ if len(feed.scores):
             "Device": "New" if f["is_new_device"] else "Used before" if f["has_profile"] else "Not known",
             "City": "New" if f["is_new_city"] else "Used before" if f["has_profile"] else "Not known",
             "Accounts it paid (15 min graph)": f"{f['src_out_deg']:.0f}",
-            "Share of received money passed on": f"{f['src_pass_through']:.0%}" if f["src_in_deg"] else "Received none",
+            "Share of received money passed on": passed_on(f),
         }
         st.table({"Signal": list(facts), "Value": list(facts.values())}, border="horizontal", hide_index=True)
         st.caption(f"Decided {(row.scored_at - row.kafka_ts).total_seconds():.1f} s after Kafka received it, "

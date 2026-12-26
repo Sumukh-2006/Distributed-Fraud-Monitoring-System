@@ -9,6 +9,8 @@ RUN apt-get update -qq \
 COPY vm2/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -q -r /tmp/requirements.txt
 
+# Java gives every thread its own native memory pool by default, about 700 MB extra per Spark worker
+ENV MALLOC_ARENA_MAX=2
 ENV SPARK_HOME=/usr/local/lib/python3.10/site-packages/pyspark
 ENV PATH=$SPARK_HOME/bin:$PATH PYSPARK_PYTHON=python3 PYTHONUNBUFFERED=1 TZ=UTC
 
