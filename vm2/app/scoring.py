@@ -10,8 +10,9 @@ from dataclasses import dataclass
 
 from pyspark.ml import PipelineModel
 from pyspark.ml.functions import vector_to_array
-from pyspark.sql import DataFrame
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from pyspark.sql.utils import AnalysisException
 
 from app.features import FEATURE_COLS, RULE_COLS
 from app.graph import GRAPH_COLS
@@ -36,15 +37,17 @@ class Models:
 
     @staticmethod
     def load(path: str) -> "Models":
-        """Loads a trained version. Fails at start-up, not in the middle of a batch."""
-        meta_file = os.path.join(path, "meta.json")
-        if not os.path.exists(meta_file):
-            raise FileNotFoundError(f"No trained model at {path}. Train one with: python -m training.train")
-        with open(meta_file) as f:
-            meta = json.load(f)
+        """Loads a trained version from HDFS or disk. Fails at start-up, not in the middle of a batch."""
+        root = path if "://" in path else f"file://{os.path.abspath(path)}"
+        spark = SparkSession.builder.getOrCreate()
+        try:
+            text = spark.read.text(f"{root}/meta.json", wholetext=True).first()[0]
+        except AnalysisException:
+            raise FileNotFoundError(f"No trained model at {path}. Train one with: python -m training.train") from None
+        meta = json.loads(text)
         if meta["features"] != FEATURE_COLS or meta["graph_features"] != GRAPH_COLS:
             raise ValueError(f"The model at {path} was trained on different features; retrain it")
-        part = {n: PipelineModel.load(f"file://{os.path.abspath(path)}/{n}") for n in ("base", "graph", "stacker")}
+        part = {n: PipelineModel.load(f"{root}/{n}") for n in ("base", "graph", "stacker")}
         return Models(version=meta["version"], thresholds=meta["thresholds"], **part)
 
 

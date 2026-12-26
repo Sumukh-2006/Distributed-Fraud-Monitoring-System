@@ -49,8 +49,8 @@ def test_only_model_modes_need_a_model():
         needs_models("magic")
 
 
-def test_a_missing_model_fails_with_its_path(tmp_path):
-    with pytest.raises(FileNotFoundError, match="no-such-model"):
+def test_a_missing_model_fails_with_its_path(spark, tmp_path):
+    with pytest.raises(FileNotFoundError, match="No trained model"):
         Models.load(str(tmp_path / "no-such-model"))
 
 

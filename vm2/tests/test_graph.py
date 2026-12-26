@@ -74,6 +74,14 @@ def test_payment_uses_the_snapshot_before_it(spark):
     assert got["u"].src_out_deg == 0
 
 
+def test_both_ways_of_measuring_groups_agree(spark, monkeypatch):
+    edges = [(i * 7 % 101, 200 + i * 13 % 89, at(-i * 5), 10.0 + i) for i in range(1, 170)] + ring()
+    snaps = [at(-300), S]
+    small = run(spark, edges, snaps)
+    monkeypatch.setattr("app.graph.SMALL_GRAPH", 0)
+    assert run(spark, edges, snaps) == small and len(small) > 100
+
+
 def test_live_size_snapshot_is_fast(spark):
     edges = [(i % 317, 1000 + i % 211, at(-i), 10.0) for i in range(1, 451)]
     run(spark, edges)
