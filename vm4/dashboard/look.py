@@ -43,8 +43,12 @@ def header(feed, title: str, about: str):
         st.warning(f"Data is delayed. The last update was {ago(feed.age)} ago.", icon=":material/schedule:")
     elif feed.kind == "recorded":
         when = feed.now.strftime("%d %B %Y")
-        st.info(f"Recorded run from {when}. The live system is off, so nothing here is changing.",
+        st.info(f"Recorded run from {when}. This is a saved copy, so nothing here is changing.",
                 icon=":material/history:")
+        import feed as source
+
+        if source.live_site_is_on():
+            st.link_button("The live system is on. Open it", source.LIVE_SITE, icon=":material/sensors:", type="primary")
     else:
         st.info("No payments yet. Start the live system, and this page fills in within a minute.",
                 icon=":material/hourglass_empty:")

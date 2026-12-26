@@ -5,6 +5,7 @@ been published there yet, the pages show the recorded run and say so.
 """
 import json
 import os
+import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,6 +18,7 @@ ROOT = HERE.parents[1]
 STALE_SECONDS = 60
 IST = timedelta(hours=5, minutes=30)
 SIM = "SIM-"
+LIVE_SITE = os.getenv("LIVE_SITE", "https://fraudwatch-sumukh.indiasouthcentral.cloudapp.azure.com")
 
 
 @dataclass
@@ -66,6 +68,16 @@ def load() -> Feed:
         return Feed("recorded", 0, datetime.fromisoformat(status["updated_at"]), scores, status)
     except (OSError, ValueError, KeyError):
         return Feed("empty", 0, utcnow, pd.DataFrame(), {})
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def live_site_is_on() -> bool:
+    """The live machine is switched on for demos only, so ask before offering a link to it."""
+    try:
+        with urllib.request.urlopen(f"{LIVE_SITE}/_stcore/health", timeout=2) as reply:
+            return reply.status == 200
+    except (OSError, ValueError):
+        return False
 
 
 def results():

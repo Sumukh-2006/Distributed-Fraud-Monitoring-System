@@ -70,7 +70,7 @@ class Sender:
         from kafka import KafkaProducer
 
         self.producer = KafkaProducer(
-            bootstrap_servers=self.servers.split(","), acks="all", retries=5, linger_ms=5,
+            bootstrap_servers=self.servers.split(","), acks="all", retries=5, linger_ms=5, batch_size=262_144,
             max_in_flight_requests_per_connection=1,  # a retry cannot overtake a later message
             key_serializer=str.encode, value_serializer=lambda v: json.dumps(v).encode(),
         )
@@ -125,7 +125,7 @@ def run_as_is(df, sender, pace, twice=False, late_every=0, late_by=0):
 
 def run_rate(df, sender, rate, seconds, tag):
     began, sent = time.time(), 0
-    rows = df.drop(columns=[c for c in LABELS if c in df]).to_dict("records")
+    rows = df.head(50_000).drop(columns=[c for c in LABELS if c in df]).to_dict("records")
     while time.time() - began < seconds:
         due = int((time.time() - began) * rate) - sent
         now = utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")

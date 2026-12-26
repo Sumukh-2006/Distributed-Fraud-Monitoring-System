@@ -39,8 +39,11 @@ class Bench:
         self.partitions, self.workers = partitions, workers
 
     def dc(self, *args, **kw):
-        return subprocess.run(["docker", "compose", "-f", "deploy/compose.yml", "--progress", "quiet", *args],
-                              cwd=ROOT, env=self.env, check=True, text=True, **kw)
+        p = subprocess.run(["docker", "compose", "-f", "deploy/compose.yml", "--progress", "quiet", *args],
+                           cwd=ROOT, env=self.env, text=True, **kw)
+        if p.returncode:
+            raise SystemExit(f"failed with {p.returncode}: {' '.join(args)[:200]}\n{(p.stdout or '')[-2000:]}")
+        return p
 
     def logs(self, since=None):
         extra = ["--since", since] if since else []
@@ -81,6 +84,8 @@ class Bench:
     def step(self, rate, seconds):
         tag, since = f"B{rate}-", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         sent = self.send(rate, seconds, tag)
+        if sent < rate * seconds * .95:
+            raise SystemExit(f"the sender managed only {sent / seconds:.0f} of {rate} payments a second")
         time.sleep(15)
         p50, p95, drain = self.measure(tag, sent)
         took = sorted(float(s) for n, s in re.findall(r"Job: \[Batch \d+\] (\d+) payments in ([\d.]+) s", self.logs(since)) if int(n))
