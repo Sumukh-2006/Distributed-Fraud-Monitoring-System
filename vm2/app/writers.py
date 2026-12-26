@@ -7,11 +7,8 @@ Provides idempotent write operations for micro-batches:
 """
 
 import logging
-from typing import Optional
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.functions import col
 
-from config.config import config
 
 logger = logging.getLogger("FraudDetectionWriter")
 

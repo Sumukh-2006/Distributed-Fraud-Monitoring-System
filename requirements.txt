@@ -1,6 +1,5 @@
-pandas
-pyarrow
-streamlit
-plotly
-PyYAML
-pytest
+# Dashboard only. The Spark side has its own pins in vm2/requirements.txt.
+streamlit==1.69.0
+plotly==7.3.0
+pandas==3.1.2
+pyarrow==26.0.1

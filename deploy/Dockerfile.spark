@@ -1,0 +1,28 @@
+# One image for tests, the failure lab and the live site.
+# There is no official Docker image for Spark 3.3.4, so it is built from the PyPI release.
+FROM python:3.10-slim-bookworm
+
+RUN apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends openjdk-17-jre-headless procps curl tini \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY vm2/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -q -r /tmp/requirements.txt
+
+ENV SPARK_HOME=/usr/local/lib/python3.10/site-packages/pyspark
+ENV PATH=$SPARK_HOME/bin:$PATH PYSPARK_PYTHON=python3 PYTHONUNBUFFERED=1 TZ=UTC
+
+# Jars are baked in so nothing is downloaded when a job starts.
+RUN set -eux; cd "$SPARK_HOME/jars"; M=https://repo1.maven.org/maven2; \
+    for u in \
+      $M/org/apache/spark/spark-sql-kafka-0-10_2.12/3.3.4/spark-sql-kafka-0-10_2.12-3.3.4.jar \
+      $M/org/apache/spark/spark-token-provider-kafka-0-10_2.12/3.3.4/spark-token-provider-kafka-0-10_2.12-3.3.4.jar \
+      $M/org/apache/kafka/kafka-clients/2.8.1/kafka-clients-2.8.1.jar \
+      $M/org/apache/commons/commons-pool2/2.11.1/commons-pool2-2.11.1.jar \
+      $M/org/apache/iceberg/iceberg-spark-runtime-3.3_2.12/1.4.1/iceberg-spark-runtime-3.3_2.12-1.4.1.jar \
+      https://repos.spark-packages.org/graphframes/graphframes/0.8.2-spark3.2-s_2.12/graphframes-0.8.2-spark3.2-s_2.12.jar; \
+    do curl -sSfLO --retry 3 "$u"; done
+
+# The GraphFrames Python package ships inside its jar.
+ENV PYTHONPATH=/work/vm2:/work/vm1:$SPARK_HOME/jars/graphframes-0.8.2-spark3.2-s_2.12.jar
+WORKDIR /work

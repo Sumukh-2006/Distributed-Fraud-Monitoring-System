@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import timedelta
 
 import streamlit as st
@@ -137,11 +138,14 @@ def load_live_data(run_number):
     return normalize(d, a)
 
 # ---------- DATA SOURCE ----------
-data_mode = st.sidebar.selectbox(
-    "Data source",
-    ["DEMO", "LIVE"],
-    index=0
-)
+# LIVE needs the cluster's Thrift Server, so public copies only offer the bundled data.
+data_mode = "DEMO"
+if os.environ.get("FRAUD_LIVE") == "1":
+    data_mode = st.sidebar.selectbox(
+        "Data source",
+        ["DEMO", "LIVE"],
+        index=0
+    )
 
 run_number = 1
 
@@ -213,7 +217,7 @@ st.sidebar.caption(
     else f"Source: Iceberg tables | Run {int(run_number)}"
 )
 
-if st.sidebar.button("🔄 Refresh datasets", use_container_width=True):
+if st.sidebar.button("🔄 Refresh datasets", width="stretch"):
     st.cache_data.clear()
     st.rerun()
 
@@ -329,7 +333,7 @@ with left:
         showlegend=False,
         height=330
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 with right:
     st.markdown("### Fraud Rule Triggers")
@@ -359,7 +363,7 @@ with right:
         height=330,
         margin=dict(t=15, b=15)
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 # ---------- TIMELINE ----------
 st.divider()
@@ -395,7 +399,7 @@ if not timeline.empty:
         xaxis_title="Event Time (per minute)",
         yaxis_title="Transactions per minute"
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 # ---------- TRANSACTIONS ----------
 st.divider()
@@ -434,7 +438,7 @@ st.dataframe(
     filtered[available_columns].sort_values(
         "event_timestamp", ascending=False
     ),
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
     height=420
 )
@@ -473,7 +477,7 @@ if not alerts_f.empty:
             showlegend=False,
             height=280
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     st.markdown("#### Alert Details")
 
@@ -493,7 +497,7 @@ if not alerts_f.empty:
 
     st.dataframe(
         shown_alerts,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         height=350
     )
@@ -537,7 +541,7 @@ def show_txn_rows(title, ids):
     if rows.empty:
         st.caption("No matching transactions in this run.")
     else:
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+        st.dataframe(rows, width="stretch", hide_index=True)
 
 
 inv_mode = st.radio("Investigate by", ["Alert", "Transaction ID"], horizontal=True)
@@ -552,7 +556,7 @@ if inv_mode == "Alert":
         st.markdown("#### Why it was flagged")
         st.info(str(row.get("explanation", "(no explanation stored)")))
         st.dataframe(
-            row.to_frame("value").astype(str), use_container_width=True
+            row.to_frame("value").astype(str), width="stretch"
         )
         show_txn_rows(
             "#### Trigger transaction", [str(row.get("trigger_transaction_id"))]
@@ -561,7 +565,7 @@ if inv_mode == "Alert":
         show_txn_rows(f"#### Supporting transactions ({len(support)})", support)
         acct = str(row.get("source_account"))
         st.markdown(f"#### Last 20 transactions for account {acct}")
-        st.dataframe(account_history(acct), use_container_width=True, hide_index=True)
+        st.dataframe(account_history(acct), width="stretch", hide_index=True)
 else:
     txn_id = st.text_input("Transaction ID (for example TXN0001596)").strip()
     if txn_id:
@@ -571,7 +575,7 @@ else:
         else:
             t = match.iloc[0]
             st.markdown("#### Transaction")
-            st.dataframe(match, use_container_width=True, hide_index=True)
+            st.dataframe(match, width="stretch", hide_index=True)
             related = parse_id_list(t.get("related_alert_ids"))
             st.markdown(f"#### Why it was flagged ({len(related)} related alert(s))")
             if not related:
@@ -582,7 +586,7 @@ else:
                     st.info(f"{r.get('alert_id')}: {r.get('explanation')}")
             acct = str(t.get("source_account"))
             st.markdown(f"#### Last 20 transactions for account {acct}")
-            st.dataframe(account_history(acct), use_container_width=True, hide_index=True)
+            st.dataframe(account_history(acct), width="stretch", hide_index=True)
 
 # ---------- FOOTER ----------
 st.divider()

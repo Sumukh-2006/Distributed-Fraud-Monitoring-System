@@ -1,7 +1,6 @@
 import argparse
 import csv
 import json
-import os
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
