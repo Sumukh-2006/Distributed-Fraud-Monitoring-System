@@ -188,6 +188,8 @@ The expected run-specific tables are:
 - `transaction_decisions_runN`
 - `account_risk_alerts_runN`
 
+The LIVE option appears only when the dashboard is started with `FRAUD_LIVE=1`.
+
 LIVE mode requires:
 
 1. HDFS to be running and accessible.

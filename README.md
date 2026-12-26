@@ -19,6 +19,8 @@
 
 https://github.com/user-attachments/assets/3fb17a78-c043-4107-b4e5-d0fc084e87ad
 
+**[Open the demo dashboard](https://distributed-fraud-monitoring-system.streamlit.app/)** (runs on the bundled test dataset)
+
 ## What it does
 
 Payments stream in, and each one gets a clear verdict: **approve**, **review** or **block**. Every alert comes with a plain-English reason. The whole thing runs across several machines and keeps going when one of them fails.
@@ -58,13 +60,19 @@ Our first full run failed because of a timezone bug, and the verifier caught it.
 
 ## Try the dashboard
 
-This part needs no cluster:
+Open it [online](https://distributed-fraud-monitoring-system.streamlit.app/), or run it yourself. This part needs no cluster:
 
 ```bash
 git clone https://github.com/Sumukh-2006/Distributed-Fraud-Monitoring-System.git
 cd Distributed-Fraud-Monitoring-System
 pip install -r requirements.txt
 streamlit run vm4/dashboard/app.py
+```
+
+To run the tests, with Docker as the only requirement:
+
+```bash
+docker compose -f deploy/compose.test.yml run --rm --build test
 ```
 
 For the full cluster, rules and table layouts, see the [technical guide](docs/GUIDE.md).
