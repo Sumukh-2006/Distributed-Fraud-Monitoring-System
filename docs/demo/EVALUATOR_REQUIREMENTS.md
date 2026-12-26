@@ -52,7 +52,7 @@ an expected-difference experiment into a misleading baseline PASS.
 - A later test recovery failed with missing checkpoint state; the topic was
   subsequently observed empty. Cause/timing of external resets is unknown.
 - The inspected run6 log ended at 13:57:40 IST with No Route to Host to
-  172.23.138.248:9000. A successful complete run6 is not established by that log.
+  <vm3-ip>:9000. A successful complete run6 is not established by that log.
 - The four experiment report files are still templates in the inspected checkout.
 
 Offline tests, DEMO dashboard screenshots and Kafka acknowledgements are useful

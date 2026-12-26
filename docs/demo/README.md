@@ -16,9 +16,9 @@ Retain proof of a baseline plus all four experiments before evaluation.
 
 | Person | ZeroTier IP | Work |
 |---|---|---|
-| Saatwik | 172.23.211.163 | Kafka and producer |
-| Shashank | 172.23.124.232 | Spark master and streaming driver |
-| Sumukh | 172.23.138.248 | HDFS, Iceberg, verification, two workers, Thrift and dashboard |
+| Saatwik | <vm1-ip> | Kafka and producer |
+| Shashank | <vm2-ip> | Spark master and streaming driver |
+| Sumukh | <vm3-ip> | HDFS, Iceberg, verification, two workers, Thrift and dashboard |
 
 ## Resume point
 
