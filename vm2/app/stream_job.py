@@ -10,6 +10,7 @@ Runs exclusively on VM2 (Spark Master/Driver).
 """
 
 import logging
+import os
 import sys
 import threading
 import time
@@ -33,6 +34,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
 logger = logging.getLogger("FraudMonitoringJob")
+STUCK_SECONDS = 600
 
 def build_spark_session() -> SparkSession:
     """Builds and configures the SparkSession with Iceberg catalog and extensions."""
@@ -139,6 +141,9 @@ class Engine:
         while True:
             time.sleep(10)
             busy = self.busy_since
+            if busy and time.time() - busy > STUCK_SECONDS:
+                logger.error("a batch has been stuck for %d s; exiting so the job restarts", STUCK_SECONDS)
+                os._exit(1)
             if busy and time.time() - busy > 60:
                 continue
             try:
