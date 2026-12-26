@@ -39,3 +39,4 @@ spark-warehouse/
 data/v2/
 /models/
 .playwright-mcp/
+deploy/.env

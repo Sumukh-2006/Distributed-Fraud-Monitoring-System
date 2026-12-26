@@ -1,0 +1,15 @@
+# Added on the public server: HTTPS on port 443 in front of the dashboard. Nothing else is reachable.
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    depends_on: [web]
+    restart: unless-stopped
+    mem_limit: 128m
+    environment: {SITE: "${SITE:?set SITE to the public host name}"}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    ports: ["443:443"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "2"}
+volumes:
+  caddy:
