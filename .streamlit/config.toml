@@ -1,0 +1,20 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#2370cd"
+headingFont = "Bricolage Grotesque:https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&display=swap"
+baseRadius = "6px"
+
+[theme.light]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f0f4f9"
+textColor = "#16202e"
+
+[theme.dark]
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#242628"
+textColor = "#efefef"

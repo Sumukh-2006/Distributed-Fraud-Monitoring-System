@@ -38,3 +38,4 @@ spark-warehouse/
 # Generated datasets and trained models
 data/v2/
 /models/
+.playwright-mcp/

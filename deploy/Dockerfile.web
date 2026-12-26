@@ -1,0 +1,13 @@
+FROM python:3.11-slim-bookworm
+WORKDIR /work
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt kafka-python==2.0.2
+COPY .streamlit .streamlit
+COPY vm1/replay.py vm1/scenarios.py vm1/
+COPY data/*.csv data/
+COPY evidence/v2_results evidence/v2_results
+COPY vm4/dashboard vm4/dashboard
+RUN useradd --no-create-home --uid 1000 web
+USER web
+ENV PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+CMD ["streamlit", "run", "vm4/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true", "--server.fileWatcherType=none"]

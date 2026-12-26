@@ -130,6 +130,24 @@ services:
       KAFKA_TOPIC: ${TOPIC:-transactions-live}
     volumes: [data:/data]
 
+  web:
+    image: ${WEB_IMAGE:-fraud-web:dev}
+    build: {context: .., dockerfile: deploy/Dockerfile.web}
+    depends_on: [topics]
+    restart: unless-stopped
+    logging: *logs
+    mem_limit: 600m
+    environment:
+      LIVE_DIR: /snapshot
+      KAFKA_BOOTSTRAP_SERVERS: ${BROKERS:-kafka1:9092}
+      KAFKA_TOPIC: ${TOPIC:-transactions-live}
+    volumes: ["snapshot:/snapshot:ro"]
+    ports: ["127.0.0.1:${WEB_PORT:-8501}:8501"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
+      interval: 30s
+      retries: 3
+
 volumes:
   kafka1:
   namenode:

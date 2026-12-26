@@ -21,7 +21,7 @@ class LiveView:
     def __init__(self, out_dir: str):
         self.out_dir = out_dir
         self.scores = pd.DataFrame()
-        self.latency = deque(maxlen=5000)
+        self.latency = deque(maxlen=500)  # about 15 minutes, so a slow restart is soon forgotten
         self.batches = deque(maxlen=360)
         os.makedirs(out_dir, exist_ok=True)
 
