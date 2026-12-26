@@ -9,6 +9,7 @@ Runs exclusively on VM2 (Spark Master/Driver).
 - Checkpoints state strictly to HDFS
 """
 
+import gc
 import logging
 import os
 import sys
@@ -35,7 +36,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
 logger = logging.getLogger("FraudMonitoringJob")
-STUCK_SECONDS = 600
+STUCK_SECONDS = 300
 
 def build_spark_session() -> SparkSession:
     """Builds and configures the SparkSession with Iceberg catalog and extensions."""
@@ -125,6 +126,9 @@ class Engine:
         finally:
             batch.unpersist()
             self.busy_since = None
+            # PySpark objects refer to each other in circles, and each keeps a finished query alive inside Spark.
+            # Python alone would collect them too rarely. (writers.batch_view closes the other such leak.)
+            gc.collect()
 
     def process_rejects(self, batch_df, batch_id: int):
         write_rejects(batch_df, config.rejects_table)

@@ -97,7 +97,7 @@ services:
     depends_on: [spark-master, topics, namenode, datanode1]
     command: bash /work/deploy/run_stream.sh
     init: true
-    mem_limit: ${DRIVER_LIMIT:-3400m}
+    mem_limit: ${DRIVER_LIMIT:-4g}
     environment:
       RUN_ID: ${RUN_ID:-live}
       SCORING_MODE: ${SCORING_MODE:-ensemble}
