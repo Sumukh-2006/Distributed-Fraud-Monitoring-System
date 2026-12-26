@@ -4,6 +4,7 @@ from datetime import datetime
 from pyspark.sql import DataFrame
 
 from app.history import sql_ts
+from app.writers import FEW_VERSIONS
 
 DDL = {
     "events": ("""
@@ -32,8 +33,7 @@ def create_tables(spark, names: dict) -> None:
     for key, (columns, partition) in DDL.items():
         spark.sql(f"""
             CREATE TABLE IF NOT EXISTS {names[key]} ({columns}) USING iceberg PARTITIONED BY ({partition})
-            TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
-                           'write.metadata.previous-versions-max'='20')
+            TBLPROPERTIES {FEW_VERSIONS}
         """)
 
 

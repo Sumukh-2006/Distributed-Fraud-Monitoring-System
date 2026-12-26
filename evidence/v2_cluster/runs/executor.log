@@ -1,0 +1,3 @@
+2026-12-26 10:59:36,123 [INFO] FraudMonitoringJob: [Batch 2] 1696 payments in 39.6 s
+2026-12-26 11:00:12,415 [INFO] FraudMonitoringJob: [Batch 3] 1862 payments in 36.1 s
+2026-12-26 11:00:37,570 [INFO] FraudMonitoringJob: [Batch 4] 1040 payments in 24.5 s

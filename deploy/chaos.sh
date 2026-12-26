@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME=fraudlab
 export BROKERS=kafka1:9092,kafka2:9092,kafka3:9092 KAFKA_VOTERS=1@kafka1:9093,2@kafka2:9093,3@kafka3:9093
-export REPLICAS=3 MIN_IN_SYNC=2 HDFS_REPLICATION=2 BOOTSTRAP=as-is BOOTSTRAP_UNTIL=2026-12-12T12:00:00
+export REPLICAS=3 MIN_IN_SYNC=2 HDFS_REPLICATION=2 BOOTSTRAP=as-is FAIL_ON_DATA_LOSS=true BOOTSTRAP_UNTIL=2026-12-12T12:00:00
 PAYMENTS=${PAYMENTS:-5000} RATE=${RATE:-50}
 OUT=evidence/v2_failures; mkdir -p "$OUT/runs"
 dc() { docker compose -f deploy/compose.yml -f deploy/compose.lab.yml --progress quiet "$@"; }

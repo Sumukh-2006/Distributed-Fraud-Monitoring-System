@@ -117,3 +117,20 @@ def test_groups_join_flagged_accounts_and_mark_demos():
 
 def test_indian_grouping():
     assert [rupees(x) for x in (0, 999, 1000, 600000, 12345678)] == ["₹0", "₹999", "₹1,000", "₹6,00,000", "₹1,23,45,678"]
+
+
+@pytest.mark.parametrize("state", ["live"], indirect=True)
+@pytest.mark.parametrize("minutes,warned", [(0, False), (5, True)])
+def test_a_running_system_without_payments_says_so(state, minutes, warned, tmp_path):
+    path = tmp_path / "x" / "current" / "status.json"
+    last = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=minutes)
+    path.write_text(json.dumps({**json.loads(path.read_text()), "last_payment": last.isoformat()}))
+    st.cache_data.clear()
+    assert any("No new payments" in w.value for w in render("health").warning) == warned
+
+
+@pytest.mark.parametrize("sent,share,want", [(0.0, 2.0, "None yet"), (3.0, 0.95, "95%"), (3.0, 2.0, "200% or more")])
+def test_money_passed_on_reads_sensibly(sent, share, want):
+    from look import passed_on
+
+    assert passed_on({"src_in_deg": 1.0, "src_out_deg": sent, "src_pass_through": share}) == want

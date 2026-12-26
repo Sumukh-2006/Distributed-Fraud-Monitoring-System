@@ -22,7 +22,7 @@ on() { local pub="PUB$1"; ssh $SSH "azureuser@${!pub}" "${@:2}"; }
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 settings() {
   echo "export IP1=$IP1 IP2=$IP2 IP3=$IP3 COMPOSE_PROJECT_NAME=fraudlab BROKERS=kafka1:9092,kafka2:9092,kafka3:9092" \
-    "KAFKA_VOTERS=1@kafka1:9093,2@kafka2:9093,3@kafka3:9093 REPLICAS=3 MIN_IN_SYNC=2 HDFS_REPLICATION=2 BOOTSTRAP=as-is" \
+    "KAFKA_VOTERS=1@kafka1:9093,2@kafka2:9093,3@kafka3:9093 REPLICAS=3 MIN_IN_SYNC=2 HDFS_REPLICATION=2 BOOTSTRAP=as-is FAIL_ON_DATA_LOSS=true" \
     "BOOTSTRAP_UNTIL=$UNTIL RUN_ID=${RUN_ID:-none} TOPIC=${TOPIC:-none};"
 }
 dc() { on "$1" "cd /opt/fraud && $(settings) sudo -E docker compose -f deploy/compose.yml -f deploy/compose.lab.yml -f deploy/compose.cluster.yml --progress quiet ${*:2}"; }

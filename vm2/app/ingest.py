@@ -4,8 +4,9 @@ from pyspark.sql import functions as F
 
 from app.schema import KAFKA_TRANSACTION_SCHEMA
 
-# A wrong clock far in the future would push the watermark ahead and drop every later payment.
-MAX_FUTURE = "10 minutes"
+# The watermark trails the newest payment by 1 minute. A clock running further ahead than that would
+# make everyone else's payments look late, and they would be dropped.
+MAX_FUTURE = "30 seconds"
 
 
 def parse(raw: DataFrame) -> DataFrame:
@@ -23,7 +24,7 @@ def parse(raw: DataFrame) -> DataFrame:
         .withColumn("destination_account", F.col("destination_account").cast("long"))
         .withColumn("amount", F.col("amount").cast("double"))
         .withColumn("account_age_days", F.col("account_age_days").cast("int"))
-        .withColumn("currency", F.coalesce("currency", F.lit("")))
+        .withColumn("currency", F.upper(F.trim(F.coalesce("currency", F.lit("")))))
     )
 
 
