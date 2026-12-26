@@ -65,7 +65,7 @@ def stored(spark, names):
 
 def run(spark, names, models, day3, size):
     for i in range(0, len(day3), size):
-        live_scoring.score_batch(spark, as_kafka(spark, day3.iloc[i:i + size]), names, models, "ensemble").unpersist()
+        live_scoring.score_batch(as_kafka(spark, day3.iloc[i:i + size]), names, models, "ensemble").unpersist()
 
 
 @pytest.fixture(scope="module")
@@ -92,7 +92,7 @@ def test_streaming_equals_offline(spark, models, pdf, day3, clean):
 
 def test_repeating_a_batch_changes_nothing(spark, models, day3, clean):
     names, before = clean
-    live_scoring.score_batch(spark, as_kafka(spark, day3.iloc[:200]), names, models, "ensemble").unpersist()
+    live_scoring.score_batch(as_kafka(spark, day3.iloc[:200]), names, models, "ensemble").unpersist()
     assert stored(spark, names) == before
     assert spark.table(names["account_profiles"]).groupBy("source_account", "profile_day").count().where("count > 1").count() == 0
 
@@ -116,6 +116,18 @@ def test_other_batch_sizes_give_the_same_scores(spark, models, pdf, day3, clean)
     names = tables(spark, "sizes", pdf, day3)
     run(spark, names, models, day3, 130)
     assert stored(spark, names) == clean[1]
+
+
+def test_payments_written_by_the_stream_are_seen_by_the_next_batch(spark, models, pdf, day3, clean):
+    """Spark runs foreachBatch in a cloned session. Reading through another session once served
+    a cached table, so live payments were invisible to every feature."""
+    names = tables(spark, "sessions", pdf, day3)
+    stream = spark.newSession()
+    for i in range(0, len(day3), 200):
+        batch = as_kafka(stream, day3.iloc[i:i + 200])
+        spark.table(names["events"]).count()  # the job's own session has looked at the table before
+        live_scoring.score_batch(batch, names, models, "ensemble").unpersist()
+    assert stored(spark.newSession(), names) == clean[1]
 
 
 def test_live_history_matches_what_the_replay_sends(spark, pdf):

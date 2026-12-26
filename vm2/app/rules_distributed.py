@@ -60,8 +60,9 @@ def evaluate_distributed(events: DataFrame, buckets: int = None, evaluated_at: d
     )
 
 
-def apply_rules_batch(spark, batch: DataFrame, batch_id: int, decisions_table: str, alerts_table: str) -> None:
+def apply_rules_batch(batch: DataFrame, batch_id: int, decisions_table: str, alerts_table: str) -> None:
     """Evaluate one micro-batch against nearby history and upsert whatever it can change."""
+    spark = batch.sparkSession  # see live_scoring.score_batch
     batch = batch.select(*EVENT_COLS).dropDuplicates(["transaction_id"]).persist()
     lo, hi, rows = batch.agg(F.min("event_timestamp"), F.max("event_timestamp"), F.count("*")).first()
     if not rows:

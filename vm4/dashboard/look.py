@@ -1,4 +1,6 @@
 """Shared look: one colour and one shape per decision, and the charts."""
+import math
+
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -70,8 +72,10 @@ def stream_chart(rows):
                         line=dict(width=0 if quiet else 1.5, color="rgba(60,40,0,.65)")),
             text=[rupees(a) for a in part.amount], customdata=part.transaction_id,
             hovertemplate="%{text}<br>%{x|%H:%M:%S}<br>%{customdata}<extra>" + d["word"] + "</extra>")
-    fig.add_hline(y=50_000, line=dict(color=GREY, width=1, dash="dot"),
-                  annotation=dict(text="₹50,000 and above is always reviewed", font_size=12), annotation_position="top left")
+    fig.add_hline(y=50_000, line=dict(color=GREY, width=1, dash="dot"))
+    # On a log axis plotly places text by exponent, not by value.
+    fig.add_annotation(x=0, xref="paper", xanchor="left", y=math.log10(50_000), yanchor="top", showarrow=False,
+                       text="₹50,000 and above is always reviewed", font_size=12)
     fig.update_yaxes(type="log", title="Amount", tickvals=[100, 1_000, 10_000, 100_000, 1_000_000],
                      ticktext=["₹100", "₹1,000", "₹10,000", "₹1,00,000", "₹10,00,000"])
     fig.update_xaxes(title="Time (IST)")
@@ -152,7 +156,7 @@ def comparison_chart(rows):
         error_x=dict(type="data", symmetric=False, color=GREY, thickness=2, width=5,
                      array=[r["pr_auc_95"][1] - r["pr_auc"] for r in rows],
                      arrayminus=[r["pr_auc"] - r["pr_auc_95"][0] for r in rows]),
-        text=[f"{r['pr_auc']:.2f}" for r in rows], textposition="top center",
+        text=[f"{r['pr_auc']:.3f}" for r in rows], textposition="top center",
         customdata=[r["pr_auc_95"] for r in rows],
         hovertemplate="%{y}: %{x:.3f}<br>95% range %{customdata[0]:.2f} to %{customdata[1]:.2f}<extra></extra>"))
     fig.update_xaxes(range=[0, 1], title="PR-AUC (1.0 is perfect)")
