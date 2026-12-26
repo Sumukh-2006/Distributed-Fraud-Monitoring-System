@@ -32,11 +32,11 @@ print("MEASURED", r.n, *(r.p or [0, 0]), r.drain)
 
 
 class Bench:
-    def __init__(self, partitions, workers):
+    def __init__(self, partitions, workers, squeeze=False):
         self.run = f"bench_{int(time.time())}"
         self.env = {**os.environ, "COMPOSE_PROJECT_NAME": "fraudbench", "RUN_ID": self.run, "TOPIC": self.run,
                     "PARTITIONS": str(partitions), "MAX_OFFSETS_PER_TRIGGER": "50000"}
-        self.partitions, self.workers = partitions, workers
+        self.partitions, self.workers, self.squeeze = partitions, workers, squeeze
 
     def dc(self, *args, **kw):
         p = subprocess.run(["docker", "compose", "-f", "deploy/compose.yml", "--progress", "quiet", *args],
@@ -68,6 +68,7 @@ class Bench:
     def send(self, rate, seconds, tag):
         p = self.dc("run", "--rm", "--no-deps", "-T", "replay", "python3", "vm1/replay.py", "--input", "/data/live.parquet",
                     "--mode", "rate", "--rate", str(rate), "--seconds", str(seconds), "--tag", tag,
+                    "--copies", str(1 if self.squeeze else max(1, round(rate / 50))),
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return int(re.search(r"done: (\d+) payments", p.stdout).group(1))
 
@@ -89,7 +90,7 @@ class Bench:
         time.sleep(15)
         p50, p95, drain = self.measure(tag, sent)
         took = sorted(float(s) for n, s in re.findall(r"Job: \[Batch \d+\] (\d+) payments in ([\d.]+) s", self.logs(since)) if int(n))
-        row = {"rate": rate, "partitions": self.partitions, "workers": self.workers, "payments": sent,
+        row = {"rate": rate, "accounts": "same" if self.squeeze else "grow with rate", "partitions": self.partitions, "workers": self.workers, "payments": sent,
                "p50_s": round(p50, 1), "p95_s": round(p95, 1), "batch_p95_s": took[int(len(took) * .95)],
                "seconds_to_finish_after_last": round(drain, 1), "keeps_up": drain < 25}
         print(json.dumps(row), flush=True)
@@ -102,6 +103,7 @@ class Bench:
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--only", choices=["ladder", "partitions", "workers"])
+    a.add_argument("--squeeze", action="store_true", help="keep 20,000 accounts at every rate, so each pays more often")
     a.add_argument("--rates", type=int, nargs="+", default=[50, 200, 500, 1000])
     a.add_argument("--seconds", type=int, default=180)
     a.add_argument("--compare-at", type=int, default=500, help="rate for the 1-partition and 1-worker runs")
@@ -112,15 +114,17 @@ def main():
     for name, (partitions, workers, rates) in plans.items():
         if o.only and o.only != name:
             continue
-        bench = Bench(partitions, workers)
+        bench = Bench(partitions, workers, o.squeeze)
         try:
             bench.start()
             for rate in rates:
                 rows.append(bench.step(rate, o.seconds))
-                with open(OUT / f"results_{o.only or 'all'}.csv", "w", newline="") as f:
+                with open(OUT / f"results_{o.only or 'all'}{'_squeeze' if o.squeeze else ''}.csv", "w", newline="") as f:
                     w = csv.DictWriter(f, rows[0].keys())
                     w.writeheader()
                     w.writerows(rows)
+                if not rows[-1]["keeps_up"]:
+                    break  # a faster rate would only wait longer
         finally:
             bench.stop()
 
