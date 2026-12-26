@@ -49,7 +49,7 @@ def next_events(df: pd.DataFrame, now: datetime, last_sent: datetime) -> list:
 
 def chunks_as_is(df: pd.DataFrame):
     """The file in order, cut where event time crosses a 20 s boundary."""
-    seconds = df.event_timestamp.astype("int64") // 1_000_000_000 // CHUNK_SECONDS
+    seconds = df.event_timestamp.astype("datetime64[ns]").astype("int64") // 1_000_000_000 // CHUNK_SECONDS
     for _, rows in df.groupby(seconds, sort=False):
         yield _messages(rows)
 
@@ -115,14 +115,14 @@ def run_as_is(df, sender, pace, twice=False):
     log.info("done: %d payments", sent)
 
 
-def run_rate(df, sender, rate, seconds):
-    began, sent, run = time.time(), 0, utcnow().strftime("%H%M%S")
+def run_rate(df, sender, rate, seconds, tag):
+    began, sent = time.time(), 0
     rows = df.drop(columns=[c for c in LABELS if c in df]).to_dict("records")
     while time.time() - began < seconds:
         due = int((time.time() - began) * rate) - sent
         now = utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
         sender.send_until_stored([
-            {**rows[(sent + i) % len(rows)], "transaction_id": f"R{run}-{sent + i}", "event_timestamp": now}
+            {**rows[(sent + i) % len(rows)], "transaction_id": f"{tag}{sent + i}", "event_timestamp": now}
             for i in range(due)
         ])
         sent += due
@@ -140,6 +140,7 @@ def main():
     a.add_argument("--topic", default=os.getenv("KAFKA_TOPIC", "transactions-live"))
     a.add_argument("--rate", type=float, default=100, help="payments per second (as-is and rate modes)")
     a.add_argument("--seconds", type=int, default=180, help="length of a rate run")
+    a.add_argument("--tag", default=utcnow().strftime("R%H%M%S-"), help="start of every transaction_id in a rate run")
     a.add_argument("--limit", type=int, default=0)
     a.add_argument("--since", type=pd.Timestamp, help="skip payments before this time")
     a.add_argument("--twice", action="store_true", help="as-is mode: send every payment two times")
@@ -153,7 +154,7 @@ def main():
     elif o.mode == "as-is":
         run_as_is(df, sender, o.rate, o.twice)
     else:
-        run_rate(df, sender, o.rate, o.seconds)
+        run_rate(df, sender, o.rate, o.seconds, o.tag)
 
 
 if __name__ == "__main__":
