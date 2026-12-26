@@ -49,7 +49,7 @@ def may_fire(df: pd.DataFrame) -> pd.Series:
 
 
 def evaluate_quickly(df: pd.DataFrame, at: datetime) -> tuple:
-    """Same answer as `evaluate_batch`, which takes about 5 ms per payment. Most accounts cannot trigger
+    """Same answer as `evaluate_batch`, which takes about 2 ms per payment. Most accounts cannot trigger
     a window rule, so for them only the single-payment rule R1 is left to check."""
     slow = may_fire(df).reindex(df.index)
     decisions, alerts = evaluate_batch(df[slow], evaluated_at=at)

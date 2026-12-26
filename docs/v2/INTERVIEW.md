@@ -83,13 +83,17 @@ The HDFS NameNode and the Spark driver. With the NameNode down for 30 s, the job
 standby NameNode would fix that. The public site runs on one machine with one broker, because the student credit pays for one.
 
 **Containers on one computer are not really distributed, are they?**
-Correct, so we also ran it on three machines on a real network. @@CLUSTER@@
+Correct, so we also ran it on three machines on a real network. We killed a worker, then the driver and
+Spark master, then switched off a whole machine that held a Kafka broker, a data node and half the workers. All 5,000 results
+stayed the same each time. The machine cost a pause of 163 s, the driver and master 188 s. [Cluster](../../evidence/v2_cluster/README.md)
 
 **What happens to late payments?**
 Up to 1 minute late is accepted. Later than that is dropped, and the Health page counts the drops.
 
 **How fast is it?**
-@@SPEED@@
+On one 4-core machine it keeps up with 500 payments a second: half are decided within 12.5 s, 95% within 19 s. 700 just misses our limit.
+One worker was as fast as two, because they share the same cores and the driver does much of the work. So we measured one machine's
+capacity, not that adding machines makes it faster. Say that before they ask. [Speed test](../../evidence/v2_speed/README.md)
 
 **What would you change at 100 times the traffic?**
 More partitions and workers first, since the rules, features and models already run on the workers. Then the graph: group sizes would go back
@@ -107,6 +111,15 @@ number, then made each batch use one session. The parity check went from 28 of 4
 **Batches took 9 s for 1 s of work.** The same code took about 1.7 s in one process. I sampled the driver's threads: most of the waiting was
 in `completeFile`. When HDFS closes a file, the client sleeps 400 ms before asking again whether it is stored, and each commit closes several
 small files. Starting that wait at 10 ms cut batches on the server from about 9.5 s to 6 s.
+
+**The rules ran twice, and nobody noticed.** At 200 payments a second one batch took 264 s. The slowest stages used 0.5 s of Java time in
+180 s, so the time went into Python: the v1 rules, at about 2 ms a payment. They also ran twice, because the cached result was built from
+the table being written, and Spark rebuilds such a cache after each write. I cut that link, and sent only accounts that could
+trigger a window rule through the slow code. 9,000 payments went from 19.8 s to 0.23 s, and tests check that the answers are identical.
+
+**One broken message could stop everything.** An independent review found it. The code that sets broken messages aside had only been tested
+with hand-made batches. In a real stream it looked for its data in the wrong Spark session and crashed, and after every restart it met
+the same message again. The lesson: test through the real entry point, not just the function.
 
 ## Questions to ask yourself before the interview
 
