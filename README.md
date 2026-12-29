@@ -111,7 +111,7 @@ To run the tests, with Docker as the only requirement:
 docker compose -f deploy/compose.test.yml run --rm --build test
 ```
 
-More: [put it online](docs/v2/HANDOVER.md), [questions and answers](docs/v2/INTERVIEW.md), [study guide](docs/v2/STUDY_GUIDE.md), [dataset card](docs/v2/DATASET_CARD.md).
+More: [run the live demo, step by step (PDF)](docs/v2/LIVE_DEMO.pdf), [put it online](docs/v2/HANDOVER.md), [questions and answers](docs/v2/INTERVIEW.md), [study guide](docs/v2/STUDY_GUIDE.md), [dataset card](docs/v2/DATASET_CARD.md).
 
 ## The first version
 

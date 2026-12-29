@@ -19,6 +19,24 @@ The Mac was also used for other work during its run, such as rendering video, so
 On Azure, disk use grew by 82 MB an hour, or about 2 GB a day. With 49 GB free, that is roughly three weeks before old logs and data
 would need clearing. Batches took longer than 10 s only in the first minutes after the start.
 
+## The new website on Azure
+
+On 28 and 29 December 2026 the same Azure machine ran the final version with the new website. This time the logger also opened
+the website and its data once a minute, the way a visitor's browser does. The run was planned for 24 hours and we ended it after 22.8.
+
+| | Result |
+|---|---:|
+| Page under a minute old | 1,313 of 1,313 checks |
+| Website answered with live data | 1,313 of 1,313 checks |
+| Time to answer, measured on the machine | half within 0.10 s, slowest 0.34 s |
+| Restarts | 0 |
+| 95% of batches took at most (first tenth, last tenth) | 6.6 s, 6.4 s |
+| 95% of payments decided within (typical) | 14.4 s |
+
+The hourly clean-up holds scoring back for a moment. In the two we looked at, 26 and 28 payments waited more than 25 s.
+Worker memory rose to 2,410 MB of its 2,600 MB limit, the same level as in the first 24-hour run (2,415 MB). That leaves little room, so
+a run of several days should have a higher limit.
+
 ## Checked against the truth
 
 The website replays two hours recorded on the Mac on 28 December 2026, from 11:40 to 13:40. The scoring job never sees which payments
@@ -67,4 +85,4 @@ less than 15 MB. No process was killed. On the Mac it also stayed level, from ab
 | Looked for open ports from outside | Only 443, and 22 for the address that set it up |
 | Hourly clean-up on live tables | Finishes every hour, without interrupting scoring |
 
-The full logs are `azure-24h.jsonl` and `mac-37h.jsonl`. Sum it up with `python3 deploy/soak.py report evidence/v2_live/azure-24h.jsonl`.
+The full logs are `azure-24h.jsonl`, `mac-37h.jsonl` and `azure-new-site-23h.jsonl`. Sum it up with `python3 deploy/soak.py report evidence/v2_live/azure-24h.jsonl`.
