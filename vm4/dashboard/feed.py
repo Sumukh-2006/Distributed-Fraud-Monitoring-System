@@ -18,7 +18,7 @@ ROOT = HERE.parents[1]
 STALE_SECONDS = 60
 IST = timedelta(hours=5, minutes=30)
 SIM = "SIM-"
-LIVE_SITE = os.getenv("LIVE_SITE", "https://fraudwatch-sumukh.indiasouthcentral.cloudapp.azure.com")
+LIVE_SITE = os.getenv("LIVE_SITE", "https://dist-fraudwatch.indiasouthcentral.cloudapp.azure.com")
 
 
 @dataclass
